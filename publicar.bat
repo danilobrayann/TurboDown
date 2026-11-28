@@ -98,7 +98,7 @@ echo   RELEASE PUBLICADA COM SUCESSO!
 echo  =========================================================
 echo.
 echo  Versao: !CURRENT_VERSION!
-echo  URL: https://github.com/danilobrayann/YouTubeDesktop/releases
+echo  URL: https://github.com/danilobrayann/TurboDown/releases
 echo.
 echo  Os usuarios receberao a atualizacao automaticamente
 echo  na proxima vez que abrirem o TurboDown.

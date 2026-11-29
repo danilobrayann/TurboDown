@@ -1536,14 +1536,36 @@ function configureBrowserSession(partition) {
 }
 
 const ICON_VARIANTS = [
-  { id: 'blue',   name: 'Azul Cyber',      color: '#00b4d8', glow: 'rgba(0, 180, 216, 0.4)' },
-  { id: 'purple', name: 'Roxo Neon',       color: '#a855f7', glow: 'rgba(168, 85, 247, 0.4)' },
-  { id: 'pink',   name: 'Rosa Choque',     color: '#ec4899', glow: 'rgba(236, 72, 153, 0.4)' },
-  { id: 'red',    name: 'Vermelho Ruby',   color: '#ef4444', glow: 'rgba(239, 68, 68, 0.4)' },
-  { id: 'orange', name: 'Laranja Solar',   color: '#f97316', glow: 'rgba(249, 115, 22, 0.4)' },
-  { id: 'green',  name: 'Verde Esmeralda', color: '#10b981', glow: 'rgba(16, 185, 129, 0.4)' },
-  { id: 'cyan',   name: 'Ciano Aqua',      color: '#06b6d4', glow: 'rgba(6, 182, 212, 0.4)' },
-  { id: 'silver', name: 'Prata Metálico',  color: '#94a3b8', glow: 'rgba(148, 163, 184, 0.4)' }
+  // Cores
+  { id: 'blue',    name: 'Azul Cyber',      color: '#00b4d8', glow: 'rgba(0, 180, 216, 0.4)' },
+  { id: 'purple',  name: 'Roxo Neon',       color: '#a855f7', glow: 'rgba(168, 85, 247, 0.4)' },
+  { id: 'pink',    name: 'Rosa Choque',     color: '#ec4899', glow: 'rgba(236, 72, 153, 0.4)' },
+  { id: 'red',     name: 'Vermelho Ruby',   color: '#ef4444', glow: 'rgba(239, 68, 68, 0.4)' },
+  { id: 'orange',  name: 'Laranja Solar',   color: '#f97316', glow: 'rgba(249, 115, 22, 0.4)' },
+  { id: 'green',   name: 'Verde Esmeralda', color: '#10b981', glow: 'rgba(16, 185, 129, 0.4)' },
+  { id: 'cyan',    name: 'Ciano Aqua',      color: '#06b6d4', glow: 'rgba(6, 182, 212, 0.4)' },
+  { id: 'silver',  name: 'Prata Metálico',  color: '#94a3b8', glow: 'rgba(148, 163, 184, 0.4)' },
+  { id: 'gold',    name: 'Dourado Real',    color: '#fbbf24', glow: 'rgba(251, 191, 36, 0.4)' },
+  { id: 'lime',    name: 'Verde Limão',     color: '#a3e635', glow: 'rgba(163, 230, 53, 0.4)' },
+  { id: 'indigo',  name: 'Índigo Royal',    color: '#6366f1', glow: 'rgba(99, 102, 241, 0.4)' },
+  { id: 'magenta', name: 'Magenta Neon',    color: '#d946ef', glow: 'rgba(217, 70, 239, 0.4)' },
+  // Neon (glow)
+  { id: 'neon-cyan',   name: 'Neon Ciano',   color: '#22d3ee', glow: 'rgba(34, 211, 238, 0.55)' },
+  { id: 'neon-purple', name: 'Neon Roxo',    color: '#c084fc', glow: 'rgba(192, 132, 252, 0.55)' },
+  { id: 'neon-pink',   name: 'Neon Rosa',    color: '#f472b6', glow: 'rgba(244, 114, 182, 0.55)' },
+  // 3D glossy
+  { id: '3d-blue',   name: '3D Azul',        color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.4)' },
+  { id: '3d-purple', name: '3D Roxo',        color: '#a78bfa', glow: 'rgba(167, 139, 250, 0.4)' },
+  { id: '3d-red',    name: '3D Rubi',        color: '#f87171', glow: 'rgba(248, 113, 113, 0.4)' },
+  // Gradientes multicolor
+  { id: 'grad-ocean',  name: 'Oceano',       color: '#2dd4bf', glow: 'rgba(45, 212, 191, 0.45)' },
+  { id: 'grad-sunset', name: 'Pôr do Sol',   color: '#fb923c', glow: 'rgba(251, 146, 60, 0.45)' },
+  { id: 'grad-candy',  name: 'Algodão Doce', color: '#f9a8d4', glow: 'rgba(249, 168, 212, 0.45)' },
+  // Monocromáticos
+  { id: 'mono-white', name: 'Branco Puro',   color: '#e2e8f0', glow: 'rgba(226, 232, 240, 0.35)' },
+  { id: 'mono-black', name: 'Preto Grafite', color: '#475569', glow: 'rgba(71, 85, 105, 0.45)' },
+  // Retrô
+  { id: 'pixel-blue', name: 'Pixel Art',     color: '#60a5fa', glow: 'rgba(96, 165, 250, 0.4)' }
 ];
 
 function getIconPath(variantId = 'blue') {

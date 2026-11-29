@@ -4585,3 +4585,7 @@ body.transparent-mode .nav {
   transition: transform .2s;
 }
 .tg-mv-img.zoom { cursor: zoom-out; transform: scale(1.6); }
+
+/* Linha de arquivo clicavel para preview */
+.tg-previewable-row { cursor: pointer; }
+.tg-previewable-row:hover { background: rgba(96,165,250,.08); }

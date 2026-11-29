@@ -652,7 +652,7 @@ async function renderTelegramFiles() {
       name.className = 'telegram-file-name tg-previewable';
       name.textContent = f.fileName;
       name.title = 'Clique para pré-visualizar';
-      name.addEventListener('click', () => showTelegramPreview(f));
+      name.addEventListener('click', (e) => { e.stopPropagation(); showTelegramPreview(f).catch(err => alert('Erro no preview: ' + (err && err.message || err))); });
       const meta = document.createElement('div');
       meta.className = 'telegram-file-meta';
       const srcLabel = f.source === 'download' ? 'Download' : f.source === 'watch' ? 'Pasta vigiada' : 'Manual';
@@ -691,7 +691,22 @@ async function renderTelegramFiles() {
             alert('Links públicos só funcionam quando os arquivos estão em um GRUPO do Telegram.\nPara compartilhar, mova os arquivos para uma pasta e envie /start no grupo do bot.');
           }
         };
+        // Botão de preview explícito para arquivos de mídia
+        if (previewKindOf(f.fileName)) {
+          const pv = document.createElement('button');
+          pv.className = 'btn-ghost btn-xs'; pv.textContent = '👁'; pv.title = 'Pré-visualizar';
+          pv.onclick = (e) => { e.stopPropagation(); showTelegramPreview(f).catch(err => alert('Erro no preview: ' + (err && err.message || err))); };
+          acts.appendChild(pv);
+        }
         acts.append(dl, fav, share, del);
+      }
+      // Clique em qualquer lugar da linha (fora botões/checkbox) abre o preview de mídia
+      if (previewKindOf(f.fileName)) {
+        row.classList.add('tg-previewable-row');
+        row.addEventListener('click', (e) => {
+          if (e.target.closest('button, input, a, .tg-row-acts')) return;
+          showTelegramPreview(f).catch(err => alert('Erro no preview: ' + (err && err.message || err)));
+        });
       }
       row.append(icon, info, acts);
       telegramFilesList.appendChild(row);

@@ -332,6 +332,7 @@ async function showTelegramPreview(f) {
   };
   ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
   document.addEventListener('keydown', onKey);
+  ov.appendChild(box);
   document.body.appendChild(ov);
 
   const titleEl = box.querySelector('.tg-mv-title');

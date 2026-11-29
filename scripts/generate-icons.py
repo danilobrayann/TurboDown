@@ -170,12 +170,18 @@ for item in VARIANTS:
     png_path = os.path.join(ICONS_DIR, f"logo-{vid}.png")
     out.save(png_path, format="PNG")
 
+    # ICO precisa ser quadrado >=256px: centraliza em canvas quadrado
+    iw, ih = out.size
+    side = max(iw, ih)
+    square = Image.new('RGBA', (side, side), (0, 0, 0, 0))
+    square.paste(out, ((side - iw) // 2, (side - ih) // 2), out)
+
     ico_path = os.path.join(ICONS_DIR, f"icon-{vid}.ico")
-    out.save(ico_path, format="ICO", sizes=ico_sizes)
+    square.save(ico_path, format="ICO", sizes=ico_sizes)
 
     if vid == 'blue':
         out.save(os.path.join(ASSETS_DIR, 'turbodown-logo.png'), format="PNG")
-        out.save(os.path.join(ASSETS_DIR, 'icon.ico'), format="ICO", sizes=ico_sizes)
+        square.save(os.path.join(ASSETS_DIR, 'icon.ico'), format="ICO", sizes=ico_sizes)
 
     print(f"OK: {vid} ({item['name']}) [{style}]")
 

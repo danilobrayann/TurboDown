@@ -16,6 +16,8 @@ window.api = {
   // Theme
   getTheme:  () => ipcRenderer.invoke('get-theme'),
   saveTheme: (theme) => ipcRenderer.invoke('save-theme', theme),
+  getAppIconVariant: () => ipcRenderer.invoke('get-app-icon-variant'),
+  setAppIconVariant: (variantId) => ipcRenderer.invoke('set-app-icon-variant', variantId),
 
   // Download path
   getDownloadPath: () => ipcRenderer.invoke('get-download-path'),

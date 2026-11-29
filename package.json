@@ -35,6 +35,7 @@
     "files": [
       "src/**/*",
       "assets/**/*",
+      "scripts/**/*",
       "ytm-rs/**/*",
       "package-lock.json",
       "*.bat",
@@ -47,6 +48,13 @@
       {
         "from": "bin/",
         "to": "bin/",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "scripts/",
+        "to": "scripts/",
         "filter": [
           "**/*"
         ]

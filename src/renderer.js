@@ -3091,9 +3091,93 @@ async function init() {
   applyAppUpdateStatus(updateStatus);
   checkDownloadTools();
   await initializeGoogleBrowser();
+  await initAppIconCustomization();
 
   // Initial tab
   switchTab('home');
+}
+
+// ===== Personalização do Logo e Ícone =====
+async function initAppIconCustomization() {
+  const container = document.getElementById('icon-variants-grid');
+  const statusEl = document.getElementById('icon-variant-status');
+  const titlebarIcon = document.getElementById('titlebar-icon');
+  const sidebarLogoImg = document.getElementById('sidebar-logo-img');
+  if (!container) return;
+
+  try {
+    const data = await api.getAppIconVariant();
+    const currentId = data.variantId || 'blue';
+    const variants = data.variants || [];
+
+    // Aplica a logo salva na barra de títulos e sidebar imediatamente
+    if (data.relativePng) {
+      if (titlebarIcon) titlebarIcon.src = data.relativePng;
+      if (sidebarLogoImg) sidebarLogoImg.src = data.relativePng;
+    }
+
+    container.innerHTML = '';
+    variants.forEach(variant => {
+      const card = document.createElement('div');
+      card.className = `icon-variant-card${variant.id === currentId ? ' active' : ''}`;
+      card.style.setProperty('--variant-color', variant.color);
+      card.style.setProperty('--variant-glow', variant.glow);
+      card.setAttribute('data-id', variant.id);
+
+      card.innerHTML = `
+        <img class="icon-variant-thumb" src="../assets/icons/logo-${variant.id}.png" alt="${variant.name}" />
+        <span class="icon-variant-name">${variant.name}</span>
+        <span class="icon-variant-badge">${variant.id === currentId ? 'Ativo' : 'Selecionar'}</span>
+      `;
+
+      card.addEventListener('click', async () => {
+        if (card.classList.contains('active')) return;
+
+        container.querySelectorAll('.icon-variant-card').forEach(c => {
+          c.classList.remove('active');
+          const badge = c.querySelector('.icon-variant-badge');
+          if (badge) badge.textContent = 'Selecionar';
+        });
+        card.classList.add('active');
+        const activeBadge = card.querySelector('.icon-variant-badge');
+        if (activeBadge) activeBadge.textContent = 'Ativo';
+
+        const newLogoSrc = `../assets/icons/logo-${variant.id}.png?t=${Date.now()}`;
+        if (titlebarIcon) titlebarIcon.src = newLogoSrc;
+        if (sidebarLogoImg) sidebarLogoImg.src = newLogoSrc;
+
+        if (statusEl) {
+          statusEl.className = 'icon-status-message';
+          statusEl.textContent = '⏳ Atualizando logo e atalho da Área de Trabalho...';
+          statusEl.classList.remove('hidden');
+        }
+
+        try {
+          const res = await api.setAppIconVariant(variant.id);
+          if (res && res.success) {
+            if (statusEl) {
+              statusEl.className = 'icon-status-message';
+              statusEl.innerHTML = `✅ Logo <strong>${variant.name}</strong> ativada! Atalho da Área de Trabalho atualizado com sucesso.`;
+              setTimeout(() => {
+                if (statusEl) statusEl.classList.add('hidden');
+              }, 4500);
+            }
+          } else {
+            throw new Error((res && res.error) || 'Erro ao atualizar atalho');
+          }
+        } catch (err) {
+          if (statusEl) {
+            statusEl.className = 'icon-status-message error';
+            statusEl.textContent = `⚠️ Logo alterada, mas houve falha ao atualizar o atalho: ${err.message}`;
+          }
+        }
+      });
+
+      container.appendChild(card);
+    });
+  } catch (e) {
+    console.warn('Erro ao carregar variantes de ícone:', e);
+  }
 }
 
 init().catch(console.error);

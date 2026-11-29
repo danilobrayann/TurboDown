@@ -1535,9 +1535,120 @@ function configureBrowserSession(partition) {
   );
 }
 
+const ICON_VARIANTS = [
+  { id: 'blue',   name: 'Azul Cyber',      color: '#00b4d8', glow: 'rgba(0, 180, 216, 0.4)' },
+  { id: 'purple', name: 'Roxo Neon',       color: '#a855f7', glow: 'rgba(168, 85, 247, 0.4)' },
+  { id: 'pink',   name: 'Rosa Choque',     color: '#ec4899', glow: 'rgba(236, 72, 153, 0.4)' },
+  { id: 'red',    name: 'Vermelho Ruby',   color: '#ef4444', glow: 'rgba(239, 68, 68, 0.4)' },
+  { id: 'orange', name: 'Laranja Solar',   color: '#f97316', glow: 'rgba(249, 115, 22, 0.4)' },
+  { id: 'green',  name: 'Verde Esmeralda', color: '#10b981', glow: 'rgba(16, 185, 129, 0.4)' },
+  { id: 'cyan',   name: 'Ciano Aqua',      color: '#06b6d4', glow: 'rgba(6, 182, 212, 0.4)' },
+  { id: 'silver', name: 'Prata Metálico',  color: '#94a3b8', glow: 'rgba(148, 163, 184, 0.4)' }
+];
+
+function getIconPath(variantId = 'blue') {
+  const specificIco = path.join(__dirname, '..', 'assets', 'icons', `icon-${variantId}.ico`);
+  if (fs.existsSync(specificIco)) return specificIco;
+  return path.join(__dirname, '..', 'assets', 'icon.ico');
+}
+
+function getLogoPngPath(variantId = 'blue') {
+  const specificPng = path.join(__dirname, '..', 'assets', 'icons', `logo-${variantId}.png`);
+  if (fs.existsSync(specificPng)) return specificPng;
+  return path.join(__dirname, '..', 'assets', 'turbodown-logo.png');
+}
+
+function updateDesktopShortcut(variantId) {
+  if (process.platform !== 'win32') return Promise.resolve({ success: false, reason: 'not_windows' });
+  const targetIco = getIconPath(variantId);
+  if (!fs.existsSync(targetIco)) return Promise.resolve({ success: false, reason: 'icon_not_found' });
+
+  const psScriptPath = path.join(__dirname, '..', 'scripts', 'update-shortcut.ps1');
+  const resScriptPath = path.join(process.resourcesPath || '', 'scripts', 'update-shortcut.ps1');
+  const actualScript = fs.existsSync(psScriptPath) ? psScriptPath : (fs.existsSync(resScriptPath) ? resScriptPath : null);
+
+  return new Promise((resolve) => {
+    const { execFile } = require('child_process');
+
+    if (actualScript) {
+      execFile('powershell.exe', [
+        '-NoProfile',
+        '-NonInteractive',
+        '-ExecutionPolicy', 'Bypass',
+        '-File', actualScript,
+        '-IconPath', targetIco
+      ], { windowsHide: true, timeout: 10000 }, (err, stdout) => {
+        if (err) {
+          console.warn('Erro ao atualizar atalho via script:', err.message);
+          resolve({ success: false, error: err.message });
+        } else {
+          const count = parseInt((stdout || '').trim(), 10) || 0;
+          resolve({ success: true, updatedCount: count });
+        }
+      });
+      return;
+    }
+
+    // Fallback inline powershell
+    const escapedIco = targetIco.replace(/'/g, "''");
+    const script = `
+$targetIco = '${escapedIco}'
+$shortcutNames = @('TurboDown.lnk', 'YouTube Desktop.lnk')
+$desktopDirs = @(
+    [System.Environment]::GetFolderPath('Desktop'),
+    "$env:USERPROFILE\\OneDrive\\Área de Trabalho",
+    "$env:USERPROFILE\\OneDrive\\Desktop",
+    "$env:USERPROFILE\\Desktop",
+    [System.Environment]::GetFolderPath('CommonDesktopDirectory')
+) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -Unique
+
+$wsh = New-Object -ComObject WScript.Shell
+$updated = 0
+foreach ($dir in $desktopDirs) {
+    foreach ($name in $shortcutNames) {
+        $lnkPath = Join-Path $dir $name
+        if (Test-Path $lnkPath) {
+            try {
+                $sc = $wsh.CreateShortcut($lnkPath)
+                $sc.IconLocation = "$targetIco,0"
+                $sc.Save()
+                $updated++
+            } catch {}
+        }
+    }
+}
+
+try {
+    Add-Type @'
+    using System;
+    using System.Runtime.InteropServices;
+    public static class IconRefresher {
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        public static extern void SHChangeNotify(uint eventId, uint flags, IntPtr item1, IntPtr item2);
+    }
+'@
+    [IconRefresher]::SHChangeNotify(0x08000000, 0x0000, [IntPtr]::Zero, [IntPtr]::Zero)
+} catch {}
+
+Write-Output $updated
+`;
+
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, timeout: 8000 }, (err, stdout) => {
+      if (err) {
+        console.warn('Erro ao atualizar atalho:', err.message);
+        resolve({ success: false, error: err.message });
+      } else {
+        const count = parseInt((stdout || '').trim(), 10) || 0;
+        resolve({ success: true, updatedCount: count });
+      }
+    });
+  });
+}
+
 function createTray() {
   if (tray) return;
-  const iconPath = path.join(__dirname, '..', 'assets', 'icon.ico');
+  const currentVariant = store.get('appIconVariant', 'blue');
+  const iconPath = getIconPath(currentVariant);
   const nativeImage = require('electron').nativeImage;
   let trayIcon = nativeImage.createFromPath(iconPath);
 
@@ -1604,7 +1715,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     title: 'TurboDown',
-    icon: path.join(__dirname, '..', 'assets', 'icon.ico'),
+    icon: getIconPath(store.get('appIconVariant', 'blue')),
     frame: false,
     transparent: true,
     backgroundColor: '#00000000',
@@ -1938,6 +2049,54 @@ ipcMain.handle('get-theme', () => {
 ipcMain.handle('save-theme', (event, theme) => {
   store.set('theme', theme);
   return true;
+});
+
+// ─── App Icon & Logo Variants ─────────────────────────────────────────────────
+ipcMain.handle('get-app-icon-variant', () => {
+  const variantId = store.get('appIconVariant', 'blue');
+  return {
+    variantId,
+    variants: ICON_VARIANTS,
+    relativePng: `../assets/icons/logo-${variantId}.png`
+  };
+});
+
+ipcMain.handle('set-app-icon-variant', async (_event, variantId) => {
+  const variant = ICON_VARIANTS.find(v => v.id === variantId) || ICON_VARIANTS[0];
+  store.set('appIconVariant', variant.id);
+
+  const icoPath = getIconPath(variant.id);
+  const pngPath = getLogoPngPath(variant.id);
+
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    try {
+      mainWindow.setIcon(icoPath);
+    } catch (e) {
+      console.warn('Erro ao definir icone da janela:', e.message);
+    }
+  }
+
+  if (tray) {
+    try {
+      const nativeImage = require('electron').nativeImage;
+      tray.setImage(nativeImage.createFromPath(icoPath));
+    } catch (e) {
+      console.warn('Erro ao definir icone do tray:', e.message);
+    }
+  }
+
+  const shortcutResult = await updateDesktopShortcut(variant.id);
+
+  return {
+    success: true,
+    variantId: variant.id,
+    variantName: variant.name,
+    color: variant.color,
+    icoPath,
+    pngPath,
+    relativePng: `../assets/icons/logo-${variant.id}.png`,
+    shortcutResult
+  };
 });
 
 // ─── Download Path ───────────────────────────────────────────────────────────

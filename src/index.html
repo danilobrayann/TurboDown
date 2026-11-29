@@ -104,7 +104,7 @@
         <!-- ── SIDEBAR ── -->
         <nav id="sidebar">
           <div id="sidebar-logo">
-            <img src="../assets/turbodown-logo.png" alt="TurboDown" />
+            <img id="sidebar-logo-img" src="../assets/turbodown-logo.png" alt="TurboDown" />
             <span>TurboDown</span>
           </div>
 
@@ -1645,6 +1645,21 @@
                     <option value="conta">👤 Conta e integrações</option>
                     <option value="diagnostico">🛠️ Diagnóstico</option>
                   </select>
+                </div>
+
+                <!-- Logo & App Icon Customization -->
+                <div class="settings-section glass-card" data-group="aparencia">
+                  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+                    <h3 class="section-title" style="margin-bottom: 0;">✨ Personalização do Logo e Ícone</h3>
+                    <span style="background: rgba(0, 180, 216, 0.2); color: #00b4d8; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(0, 180, 216, 0.4);">NOVO</span>
+                  </div>
+                  <p style="margin-bottom: 12px; color: var(--text-muted); font-size: 12.5px; line-height: 1.5;">
+                    Personalize a cor da nova logo oficial do <strong>TurboDown</strong>. Ao selecionar uma cor, a logo do app, o ícone da janela e o <strong>atalho na Área de Trabalho</strong> do Windows são atualizados automaticamente!
+                  </p>
+                  <div id="icon-variants-grid" class="icon-variants-grid">
+                    <!-- Gerado dinamicamente via JS -->
+                  </div>
+                  <div id="icon-variant-status" class="icon-status-message hidden"></div>
                 </div>
 
                 <!-- Theme Presets -->

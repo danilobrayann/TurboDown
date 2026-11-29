@@ -169,7 +169,7 @@ function ensureTelegramBot() {
     telegramDeleteAfterUpload = config.deleteAfterUpload;
     telegramBotUsername = config.botUsername || null;
     registerTelegramCommands(telegramBot);
-    registerTelegramIndexRestore(telegramBot);
+    try { registerTelegramIndexRestore(telegramBot); } catch (e) { console.warn('Telegram index restore:', e); }
     telegramBot.startPolling();
     return telegramBot;
   } catch (e) {
@@ -218,7 +218,7 @@ function registerTelegramCommands(bot) {
 function registerTelegramIndexRestore(bot) {
   if (bot._tdDocRegistered) return;
   bot._tdDocRegistered = true;
-  bot.on('document', async (msg) => {
+  bot.onDocument(async (msg) => {
     try {
       const doc = msg.document;
       const dn = String(doc && doc.file_name || '');

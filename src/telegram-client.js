@@ -15,6 +15,7 @@ class TelegramClient {
     this.polling = false;
     this.pollingTimer = null;
     this.textHandlers = [];
+    this.docHandlers = [];
     this.lastUpdateId = 0;
   }
 
@@ -151,6 +152,10 @@ class TelegramClient {
     this.textHandlers.push({ regex, callback });
   }
 
+  onDocument(callback) {
+    this.docHandlers.push(callback);
+  }
+
   startPolling() {
     if (this.polling) return;
     this.polling = true;
@@ -176,11 +181,18 @@ class TelegramClient {
             this.lastUpdateId = Math.max(this.lastUpdateId, update.update_id);
           }
           const msg = update.message;
-          if (msg && msg.text) {
-            for (const { regex, callback } of this.textHandlers) {
-              const match = msg.text.match(regex);
-              if (match) {
-                callback(msg, match);
+          if (msg) {
+            if (msg.text) {
+              for (const { regex, callback } of this.textHandlers) {
+                const match = msg.text.match(regex);
+                if (match) {
+                  callback(msg, match);
+                }
+              }
+            }
+            if (msg.document) {
+              for (const callback of this.docHandlers) {
+                try { callback(msg); } catch (_) {}
               }
             }
           }

@@ -1580,14 +1580,34 @@ function getLogoPngPath(variantId = 'blue') {
   return path.join(__dirname, '..', 'assets', 'turbodown-logo.png');
 }
 
+// Copia o .ico para userData (fora do asar) — Windows/PowerShell nao leem dentro do app.asar
+function getRealIconPath(variantId = 'blue') {
+  const src = getIconPath(variantId);
+  try {
+    const dir = path.join(app.getPath('userData'), 'icons');
+    fs.mkdirSync(dir, { recursive: true });
+    const dest = path.join(dir, `icon-${variantId}.ico`);
+    fs.copyFileSync(src, dest);
+    return dest;
+  } catch (e) {
+    return src;
+  }
+}
+
 function updateDesktopShortcut(variantId) {
   if (process.platform !== 'win32') return Promise.resolve({ success: false, reason: 'not_windows' });
-  const targetIco = getIconPath(variantId);
+  const targetIco = getRealIconPath(variantId);
   if (!fs.existsSync(targetIco)) return Promise.resolve({ success: false, reason: 'icon_not_found' });
 
-  const psScriptPath = path.join(__dirname, '..', 'scripts', 'update-shortcut.ps1');
+  // No app empacotado, scripts dentro do asar nao podem ser lidos pelo PowerShell;
+  // o extraResources copia scripts/ para resources/scripts (caminho real no disco)
   const resScriptPath = path.join(process.resourcesPath || '', 'scripts', 'update-shortcut.ps1');
-  const actualScript = fs.existsSync(psScriptPath) ? psScriptPath : (fs.existsSync(resScriptPath) ? resScriptPath : null);
+  const psScriptPath = path.join(__dirname, '..', 'scripts', 'update-shortcut.ps1');
+  const hasRes = fs.existsSync(resScriptPath);
+  const hasSrc = fs.existsSync(psScriptPath);
+  const actualScript = app.isPackaged
+    ? (hasRes ? resScriptPath : (hasSrc ? psScriptPath : null))
+    : (hasSrc ? psScriptPath : (hasRes ? resScriptPath : null));
 
   return new Promise((resolve) => {
     const { execFile } = require('child_process');
@@ -1670,7 +1690,7 @@ Write-Output $updated
 function createTray() {
   if (tray) return;
   const currentVariant = store.get('appIconVariant', 'blue');
-  const iconPath = getIconPath(currentVariant);
+  const iconPath = getRealIconPath(currentVariant);
   const nativeImage = require('electron').nativeImage;
   let trayIcon = nativeImage.createFromPath(iconPath);
 
@@ -1737,7 +1757,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     title: 'TurboDown',
-    icon: getIconPath(store.get('appIconVariant', 'blue')),
+    icon: getRealIconPath(store.get('appIconVariant', 'blue')),
     frame: false,
     transparent: true,
     backgroundColor: '#00000000',
@@ -2089,10 +2109,11 @@ ipcMain.handle('set-app-icon-variant', async (_event, variantId) => {
 
   const icoPath = getIconPath(variant.id);
   const pngPath = getLogoPngPath(variant.id);
+  const realIcoPath = getRealIconPath(variant.id);
 
   if (mainWindow && !mainWindow.isDestroyed()) {
     try {
-      mainWindow.setIcon(icoPath);
+      mainWindow.setIcon(realIcoPath);
     } catch (e) {
       console.warn('Erro ao definir icone da janela:', e.message);
     }
@@ -2101,7 +2122,7 @@ ipcMain.handle('set-app-icon-variant', async (_event, variantId) => {
   if (tray) {
     try {
       const nativeImage = require('electron').nativeImage;
-      tray.setImage(nativeImage.createFromPath(icoPath));
+      tray.setImage(nativeImage.createFromPath(realIcoPath));
     } catch (e) {
       console.warn('Erro ao definir icone do tray:', e.message);
     }

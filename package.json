@@ -1,6 +1,6 @@
 {
   "name": "turbodown",
-  "version": "2.10.3",
+  "version": "2.10.4",
   "description": "Assistir e baixar vídeos do YouTube com visual moderno",
   "productName": "TurboDown",
   "main": "src/main.js",

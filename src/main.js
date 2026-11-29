@@ -169,6 +169,7 @@ function ensureTelegramBot() {
     telegramDeleteAfterUpload = config.deleteAfterUpload;
     telegramBotUsername = config.botUsername || null;
     registerTelegramCommands(telegramBot);
+    registerTelegramIndexRestore(telegramBot);
     telegramBot.startPolling();
     return telegramBot;
   } catch (e) {
@@ -208,6 +209,37 @@ function registerTelegramCommands(bot) {
     } catch (e) {}
     store.set('telegramFiles', list.filter(f => f.id !== entry.id));
     bot.sendMessage(msg.chat.id, `🗑️ Removido: ${entry.fileName}`).catch(() => {});
+  });
+}
+
+// Auto-restore: se o usuário enviar o turbodown-indice.json pro bot, restaura tudo.
+// Registrado em ensureTelegramBot — precisa existir sempre que o bot está rodando,
+// não só durante o fluxo de login.
+function registerTelegramIndexRestore(bot) {
+  if (bot._tdDocRegistered) return;
+  bot._tdDocRegistered = true;
+  bot.on('document', async (msg) => {
+    try {
+      const doc = msg.document;
+      const dn = String(doc && doc.file_name || '');
+      if (!doc || !dn.startsWith('turbodown-indice') || !dn.endsWith('.json')) return;
+      if (telegramChatId && String(msg.chat.id) !== String(telegramChatId)) return;
+      const info = await bot.getFile(doc.file_id);
+      if (!info || !info.file_path) { bot.sendMessage(msg.chat.id, '❌ Não consegui baixar o índice.'); return; }
+      const res = await fetch(bot.fileDownloadUrl(info.file_path));
+      if (!res.ok) { bot.sendMessage(msg.chat.id, '❌ Falha ao baixar o índice.'); return; }
+      const data = JSON.parse(await res.text());
+      const RESTORE_KEYS = ['telegramFiles', 'telegramFolders', 'telegramFolderIcons', 'telegramFolderColors', 'telegramFavorites', 'telegram.watchFolders'];
+      let count = 0;
+      for (const k of RESTORE_KEYS) {
+        if (data[k] !== undefined) { store.set(k, data[k]); count++; }
+      }
+      startTelegramWatcher();
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('telegram-files-changed');
+      bot.sendMessage(msg.chat.id, `✅ Índice da nuvem restaurado! (${count} seções) Pastas, favoritos e arquivos voltaram.`);
+    } catch (e) {
+      try { bot.sendMessage(msg.chat.id, `❌ Erro ao restaurar: ${e.message}`); } catch (_) {}
+    }
   });
 }
 
@@ -1374,33 +1406,6 @@ ipcMain.handle('start-telegram-wait', async () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('telegram-login-success', { chatId: telegramChatId, chatType });
     }
-    });
-  }
-
-  // Auto-restore: se o usuário enviar o turbodown-indice.json pro bot, restaura tudo
-  if (!telegramBot._tdDocRegistered) {
-    telegramBot._tdDocRegistered = true;
-    telegramBot.on('document', async (msg) => {
-      try {
-        const doc = msg.document;
-        if (!doc || doc.file_name !== 'turbodown-indice.json') return;
-        if (telegramChatId && String(msg.chat.id) !== String(telegramChatId)) return;
-        const info = await bot.getFile(doc.file_id);
-        if (!info || !info.file_path) { bot.sendMessage(msg.chat.id, '❌ Não consegui baixar o índice.'); return; }
-        const res = await fetch(bot.fileDownloadUrl(info.file_path));
-        if (!res.ok) { bot.sendMessage(msg.chat.id, '❌ Falha ao baixar o índice.'); return; }
-        const data = JSON.parse(await res.text());
-        const RESTORE_KEYS = ['telegramFiles', 'telegramFolders', 'telegramFolderIcons', 'telegramFolderColors', 'telegramFavorites', 'telegram.watchFolders'];
-        let count = 0;
-        for (const k of RESTORE_KEYS) {
-          if (data[k] !== undefined) { store.set(k, data[k]); count++; }
-        }
-        startTelegramWatcher();
-        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('telegram-files-changed');
-        bot.sendMessage(msg.chat.id, `✅ Índice da nuvem restaurado! (${count} seções) Pastas, favoritos e arquivos voltaram.`);
-      } catch (e) {
-        try { bot.sendMessage(msg.chat.id, `❌ Erro ao restaurar: ${e.message}`); } catch (_) {}
-      }
     });
   }
 

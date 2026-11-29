@@ -2376,7 +2376,8 @@ function createDownloadPlan(request, { noCookies = false, cookiesFile = null } =
   const args = getFormatArgs(request.format, {
     subs: request.subs,
     thumbnail: request.thumbnail,
-    mp3Quality: request.mp3Quality
+    mp3Quality: request.mp3Quality,
+    sponsorblock: request.sponsorblock
   });
 
   // Opções avançadas de download (velocidade, proxy, cookies)
@@ -2960,6 +2961,37 @@ ipcMain.handle('get-youtube-anonymous', () => Boolean(store.get('youtubeAnonymou
 ipcMain.handle('set-youtube-anonymous', (_event, enabled) => {
   store.set('youtubeAnonymous', Boolean(enabled));
   return true;
+});
+
+// ─── SponsorBlock (pular patrocínios) ────────────────────────────────────────
+ipcMain.handle('get-sponsorblock', () => Boolean(store.get('sponsorblockEnabled', true)));
+ipcMain.handle('set-sponsorblock', (_event, enabled) => {
+  store.set('sponsorblockEnabled', Boolean(enabled));
+  return true;
+});
+
+const sbSegmentCache = new Map(); // videoId -> { ts, segments }
+ipcMain.handle('sponsorblock-segments', async (_event, videoId) => {
+  const id = String(videoId || '').trim();
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return { segments: [] };
+  const cached = sbSegmentCache.get(id);
+  if (cached && Date.now() - cached.ts < 10 * 60 * 1000) return { segments: cached.segments };
+  try {
+    const cats = encodeURIComponent('["sponsor","selfpromo","interaction","intro","outro","preview","music_offtopic"]');
+    const res = await fetch(`https://sponsor.ajay.app/api/skipSegments?videoID=${id}&categories=${cats}`, {
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!res.ok) return { segments: cached ? cached.segments : [] };
+    const data = await res.json();
+    const segments = (data.segments || [])
+      .map(s => (Array.isArray(s.segment) ? [Number(s.segment[0]), Number(s.segment[1])] : null))
+      .filter(s => s && s[0] >= 0 && s[1] > s[0] && s[1] - s[0] < 600);
+    sbSegmentCache.set(id, { ts: Date.now(), segments });
+    if (sbSegmentCache.size > 300) sbSegmentCache.delete(sbSegmentCache.keys().next().value);
+    return { segments };
+  } catch {
+    return { segments: cached ? cached.segments : [] };
+  }
 });
 
 ipcMain.handle('get-onboarding-done', () => Boolean(store.get('onboardingDone')));

@@ -68,6 +68,7 @@ function validateDownloadRequest(input) {
     outputPath: input.outputPath,
     subs: input.subs === true,
     thumbnail: input.thumbnail === true,
+    sponsorblock: input.sponsorblock === true,
     mp3Quality: input.mp3Quality || '320k',
     speedLimit: typeof input.speedLimit === 'string' && input.speedLimit.trim()
       ? input.speedLimit.trim()
@@ -79,11 +80,16 @@ function validateDownloadRequest(input) {
 }
 
 function getFormatArgs(format, options = {}) {
-  const { subs = false, thumbnail = false, mp3Quality = '320k' } = options;
+  const { subs = false, thumbnail = false, mp3Quality = '320k', sponsorblock = false } = options;
   const args = [];
 
   if (subs) {
-    args.push('--write-subs', '--write-auto-subs');
+    // Só pt/en (evita baixar dezenas de idiomas) e converte para .srt
+    args.push('--write-subs', '--write-auto-subs', '--sub-langs', 'pt.*,en.*', '--convert-subs', 'srt');
+  }
+
+  if (options.sponsorblock === true) {
+    args.push('--sponsorblock-remove', 'default');
   }
 
   if (thumbnail) {

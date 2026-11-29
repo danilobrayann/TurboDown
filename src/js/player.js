@@ -309,6 +309,35 @@ function fpVolBump(d) {
   fpVol.dispatchEvent(new Event('input'));
 }
 
+// ── SponsorBlock: pula trechos de patrocínio/intros no YouTube ──
+let sbEnabled = true;
+let sbEnabledAt = 0;
+let sbVideoId = '';
+let sbSegments = [];
+let sbLoading = false;
+function ytVideoIdFromUrl(u) {
+  try {
+    const url = new URL(u);
+    const v = url.searchParams.get('v');
+    if (v) return v;
+    const m = url.pathname.match(/\/(?:shorts|live|embed)\/([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : '';
+  } catch { return ''; }
+}
+function refreshSbEnabled() {
+  if (Date.now() - sbEnabledAt < 30000) return;
+  sbEnabledAt = Date.now();
+  api.getSponsorblock?.().then(v => { sbEnabled = v !== false; }).catch(() => {});
+}
+function loadSbSegments(vid) {
+  if (sbLoading || !vid || !api.sponsorblockSegments) return;
+  sbLoading = true;
+  api.sponsorblockSegments(vid)
+    .then(r => { sbSegments = (r && r.segments) || []; })
+    .catch(() => { sbSegments = []; })
+    .finally(() => { sbLoading = false; });
+}
+
 // Poll 1s: estado do vídeo → barra + progresso + play/pause
 // Verifica YouTube Music e YouTube — prefere o que está tocando
 const FP_STATE_JS = `(() => { const v = ${FP_SELS.video}; if (!v || !v.duration) return null; return { paused: v.paused, t: v.currentTime, d: v.duration }; })()`;
@@ -350,7 +379,24 @@ setInterval(async () => {
   if (!st) {
     fpDismissed = false;
     document.getElementById('dash-nowplaying')?.classList.add('hidden');
+    sbVideoId = '';
+    sbSegments = [];
     return;
+  }
+  // SponsorBlock: detecta o vídeo e pula trechos marcados
+  refreshSbEnabled();
+  const sbVid = ytWv ? ytVideoIdFromUrl(ytWv.getURL()) : '';
+  if (sbVid && sbVid !== sbVideoId) {
+    sbVideoId = sbVid;
+    sbSegments = [];
+    loadSbSegments(sbVid);
+  }
+  if (sbEnabled && sbSegments.length && !st.paused) {
+    const seg = sbSegments.find(s => st.t >= s[0] - 0.25 && st.t < s[1]);
+    if (seg) {
+      fpExec(`(() => { const v = ${FP_SELS.video}; if (v) v.currentTime = ${seg[1] + 0.15}; })()`);
+      console.log('[sponsorblock] pulando trecho', seg);
+    }
   }
   // vídeo do YouTube Music tocando → garante a barra visível (se não minimizada)
   if (bar.classList.contains('hidden') && !fpDismissed) {

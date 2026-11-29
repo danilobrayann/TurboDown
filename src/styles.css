@@ -4562,3 +4562,26 @@ body.transparent-mode .nav {
 .du-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); margin-top: 8px; overflow: hidden; }
 .du-bar-fill { height: 100%; width: 0%; border-radius: 3px; background: linear-gradient(90deg,#4da3ff,#8b5cf6); transition: width .3s ease; }
 .du-pct { font-weight: 800; font-size: 18px; color: #7db8ff; flex-shrink: 0; }
+
+/* ===== Previewer de mídia da nuvem ===== */
+.tg-media-viewer { max-width: 960px; width: 94%; }
+.tg-mv-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.tg-mv-title { flex: 1; text-align: center; margin-bottom: 0; }
+.tg-mv-nav {
+  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15);
+  color: #fff; font-size: 22px; line-height: 1; width: 38px; height: 38px;
+  border-radius: 10px; cursor: pointer; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  transition: background .15s;
+}
+.tg-mv-nav:hover { background: rgba(96,165,250,.3); }
+.tg-mv-nav.hidden { visibility: hidden; }
+.tg-mv-counter { text-align: center; font-size: 12px; opacity: .6; margin-top: 10px; min-height: 14px; }
+.tg-mv-body { align-items: center; }
+.tg-mv-audio { width: 100%; max-width: 560px; }
+.tg-mv-video { max-width: 100%; max-height: 68vh; border-radius: 10px; background: #000; }
+.tg-mv-img {
+  max-width: 100%; max-height: 68vh; border-radius: 10px; cursor: zoom-in;
+  transition: transform .2s;
+}
+.tg-mv-img.zoom { cursor: zoom-out; transform: scale(1.6); }

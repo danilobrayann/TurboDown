@@ -66,6 +66,9 @@ window.api = {
   setOnboardingDone: () => ipcRenderer.invoke('set-onboarding-done'),
   getYoutubeAnonymous: () => ipcRenderer.invoke('get-youtube-anonymous'),
   setYoutubeAnonymous: (enabled) => ipcRenderer.invoke('set-youtube-anonymous', enabled),
+  getSponsorblock: () => ipcRenderer.invoke('get-sponsorblock'),
+  setSponsorblock: (enabled) => ipcRenderer.invoke('set-sponsorblock', enabled),
+  sponsorblockSegments: (videoId) => ipcRenderer.invoke('sponsorblock-segments', videoId),
 
   // Application updates
   getAppVersion: () => ipcRenderer.invoke('get-app-version'),

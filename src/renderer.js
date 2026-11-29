@@ -59,6 +59,7 @@ const modalCancelBtn = document.getElementById('modal-cancel-btn');
 const modalDlBtn     = document.getElementById('modal-download-btn');
 const modalSubs      = document.getElementById('modal-subs');
 const modalThumbnail = document.getElementById('modal-thumbnail');
+const modalSponsorblock = document.getElementById('modal-sponsorblock');
 const modalMp3Quality = document.getElementById('modal-mp3-quality');
 const modalSpeedLimit = document.getElementById('modal-speed-limit');
 const mp3QualityRow  = document.getElementById('mp3-quality-row');
@@ -93,6 +94,7 @@ const setDiscordEnabled  = document.getElementById('set-discord-enabled');
 const setDiscordClientId = document.getElementById('set-discord-client-id');
 const setAdblockEnabled  = document.getElementById('set-adblock-enabled');
 const setYoutubeAnon     = document.getElementById('set-youtube-anon');
+const setSponsorblock    = document.getElementById('set-sponsorblock');
 const googleAccountStatus = document.getElementById('google-account-status');
 const btnGoogleLogin     = document.getElementById('btn-google-login');
 const btnGoogleLogout    = document.getElementById('btn-google-logout');
@@ -1264,11 +1266,12 @@ modalDlBtn.addEventListener('click', async () => {
   const thumbnail = modalThumbnail ? modalThumbnail.checked : false;
   const mp3Quality = modalMp3Quality ? modalMp3Quality.value : '320k';
   const speedLimit = modalSpeedLimit ? modalSpeedLimit.value : '';
+  const sponsorblock = modalSponsorblock ? modalSponsorblock.checked : false;
   closeModal();
   if (url) {
     dlUrl.value    = url;
     dlFormat.value = format;
-    await triggerDownloadCheck(url, format, subs, thumbnail, mp3Quality, speedLimit);
+    await triggerDownloadCheck(url, format, subs, thumbnail, mp3Quality, speedLimit, sponsorblock);
   }
 });
 
@@ -1279,7 +1282,7 @@ modalFormat.addEventListener('change', () => {
   }
 });
 
-async function triggerDownloadCheck(url, format, subs = false, thumbnail = false, mp3Quality = '320k', speedLimit = '') {
+async function triggerDownloadCheck(url, format, subs = false, thumbnail = false, mp3Quality = '320k', speedLimit = '', sponsorblock = false) {
   if (!url || !url.trim()) return;
 
   // Se contém parâmetro de playlist, avisar e perguntar antes!
@@ -1287,7 +1290,7 @@ async function triggerDownloadCheck(url, format, subs = false, thumbnail = false
     openPlaylistModal(url, format);
   } else {
     switchTab('downloads');
-    await startDownload(url, format, false, '', subs, thumbnail, mp3Quality, speedLimit);
+    await startDownload(url, format, false, '', subs, thumbnail, mp3Quality, speedLimit, sponsorblock);
   }
 }
 
@@ -1411,7 +1414,7 @@ function generateId() {
   return `dl-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
 }
 
-async function startDownload(url, format, downloadPlaylist = true, playlistTitle = '', subs = false, thumbnail = false, mp3Quality = '320k', speedLimit = '') {
+async function startDownload(url, format, downloadPlaylist = true, playlistTitle = '', subs = false, thumbnail = false, mp3Quality = '320k', speedLimit = '', sponsorblock = false) {
   if (!url || !url.trim()) {
     alert('Por favor, insira uma URL válida.');
     return;
@@ -1429,6 +1432,7 @@ async function startDownload(url, format, downloadPlaylist = true, playlistTitle
     playlistTitle,
     subs,
     thumbnail,
+    sponsorblock,
     mp3Quality,
     speedLimit: speedLimit || null,
     status: 'pending',
@@ -1465,6 +1469,7 @@ async function processDownloadQueue() {
           downloadPlaylist: download.isPlaylist,
           subs: download.subs,
           thumbnail: download.thumbnail,
+          sponsorblock: download.sponsorblock,
           mp3Quality: download.mp3Quality,
           speedLimit: download.speedLimit
         });
@@ -2356,6 +2361,12 @@ if (setYoutubeAnon) {
   });
 }
 
+if (setSponsorblock) {
+  setSponsorblock.addEventListener('change', async () => {
+    await api.setSponsorblock(setSponsorblock.checked);
+  });
+}
+
 
 // ===== Dashboard (Início) =====
 (function initDashboard() {
@@ -3067,6 +3078,9 @@ async function init() {
 
   const ytAnon = await api.getYoutubeAnonymous();
   if (setYoutubeAnon) setYoutubeAnon.checked = Boolean(ytAnon);
+
+  const sb = await api.getSponsorblock();
+  if (setSponsorblock) setSponsorblock.checked = Boolean(sb);
 
   refreshGoogleAccountStatus();
 

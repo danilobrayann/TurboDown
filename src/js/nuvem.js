@@ -299,43 +299,120 @@ function showFolderStylePicker(folderPath, currentIcon) {
   document.body.appendChild(ov);
 }
 
-function showTelegramPreview(f) {
+// ── Previewer de mídia da nuvem (galeria de imagens + playlist de áudio/vídeo) ──
+const PREVIEW_IMG_EXT = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.svg', '.avif'];
+const PREVIEW_AUD_EXT = ['.mp3', '.m4a', '.ogg', '.opus', '.wav', '.flac', '.aac'];
+const PREVIEW_VID_EXT = ['.mp4', '.mkv', '.webm', '.mov', '.avi', '.m4v'];
+function previewKindOf(name) {
+  const ext = (String(name || '').match(/\.[a-z0-9]+$/i) || [''])[0].toLowerCase();
+  if (PREVIEW_IMG_EXT.includes(ext)) return 'img';
+  if (PREVIEW_AUD_EXT.includes(ext)) return 'aud';
+  if (PREVIEW_VID_EXT.includes(ext)) return 'vid';
+  return null;
+}
+
+async function showTelegramPreview(f) {
   const ov = document.createElement('div');
   ov.className = 'tg-preview-overlay';
   const box = document.createElement('div');
-  box.className = 'tg-preview-box';
-  box.innerHTML = `<div class="tg-preview-title"></div><div class="tg-preview-body"><div class="maintenance-message">Baixando da nuvem...</div></div>`;
-  box.querySelector('.tg-preview-title').textContent = f.fileName;
-  const close = () => ov.remove();
+  box.className = 'tg-preview-box tg-media-viewer';
+  box.innerHTML = `
+    <div class="tg-mv-top">
+      <button class="tg-mv-nav" data-dir="-1" title="Anterior">‹</button>
+      <div class="tg-preview-title tg-mv-title"></div>
+      <button class="tg-mv-nav" data-dir="1" title="Próximo">›</button>
+    </div>
+    <div class="tg-preview-body tg-mv-body"><div class="maintenance-message">Baixando da nuvem...</div></div>
+    <div class="tg-mv-counter"></div>`;
+  const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => {
+    if (e.key === 'Escape') close();
+    else if (e.key === 'ArrowLeft') nav(-1);
+    else if (e.key === 'ArrowRight') nav(1);
+  };
   ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+  document.addEventListener('keydown', onKey);
   document.body.appendChild(ov);
-  api.telegramPreviewFile(f.id).then(res => {
-    const body = box.querySelector('.tg-preview-body');
+
+  const titleEl = box.querySelector('.tg-mv-title');
+  const body = box.querySelector('.tg-mv-body');
+  const counterEl = box.querySelector('.tg-mv-counter');
+  const navBtns = [...box.querySelectorAll('.tg-mv-nav')];
+
+  // Lista de "irmãos" do mesmo tipo na mesma pasta (vira galeria/playlist)
+  let siblings = [];
+  let idx = -1;
+  let kind = null;
+  try {
+    const all = await api.telegramGetFiles();
+    kind = previewKindOf(f.fileName);
+    if (kind) {
+      siblings = all
+        .filter(x => !x.trashDate && (x.folder || '') === (f.folder || '') && previewKindOf(x.fileName) === kind)
+        .sort((a, b) => (a.fileName || '').localeCompare(b.fileName || ''));
+      idx = siblings.findIndex(x => x.id === f.id);
+    }
+  } catch (e) { /* sem lista — preview simples */ }
+
+  const updateNav = () => {
+    const multi = siblings.length > 1;
+    navBtns.forEach(b => b.classList.toggle('hidden', !multi));
+    counterEl.textContent = multi ? `${idx + 1} / ${siblings.length}` : '';
+  };
+  const nav = (dir) => {
+    if (siblings.length < 2) return;
+    idx = (idx + dir + siblings.length) % siblings.length;
+    load(siblings[idx]);
+  };
+  navBtns.forEach(b => b.addEventListener('click', () => nav(parseInt(b.dataset.dir, 10))));
+
+  async function load(f2) {
+    titleEl.textContent = f2.fileName;
+    body.innerHTML = '<div class="maintenance-message">Baixando da nuvem...</div>';
+    const res = await api.telegramPreviewFile(f2.id);
     body.replaceChildren();
     if (!res || !res.success) {
       body.innerHTML = `<div class="maintenance-message">${(res && res.message) || 'Não foi possível pré-visualizar.'}</div>`;
       const b = document.createElement('button');
       b.className = 'btn-primary'; b.textContent = '⬇ Baixar';
-      b.onclick = async () => { b.disabled = true; await api.telegramDownloadFile(f.id); b.disabled = false; };
+      b.onclick = async () => { b.disabled = true; await api.telegramDownloadFile(f2.id); b.disabled = false; };
       body.appendChild(b);
+      updateNav();
       return;
     }
     const ext = (res.ext || '').toLowerCase();
+    const k = previewKindOf(f2.fileName) ||
+      (['.mp3', '.m4a', '.ogg', '.opus', '.wav', '.flac', '.aac'].includes(ext) ? 'aud' :
+       ['.mp4', '.mkv', '.webm', '.mov', '.avi', '.m4v'].includes(ext) ? 'vid' :
+       ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.svg', '.avif'].includes(ext) ? 'img' : null);
     const url = tgFileUrl(res.path);
-    if (['.mp3', '.m4a', '.ogg', '.opus', '.wav', '.flac', '.aac'].includes(ext)) {
-      const a = document.createElement('audio'); a.controls = true; a.src = url; a.style.width = '100%'; body.appendChild(a);
-    } else if (['.mp4', '.mkv', '.webm', '.mov', '.avi', '.m4v'].includes(ext)) {
-      const v = document.createElement('video'); v.controls = true; v.src = url; v.style.maxWidth = '100%'; v.style.maxHeight = '60vh'; body.appendChild(v);
-    } else if (['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'].includes(ext)) {
-      const img = document.createElement('img'); img.src = url; img.style.maxWidth = '100%'; img.style.maxHeight = '65vh'; body.appendChild(img);
+    if (k === 'aud') {
+      const a = document.createElement('audio');
+      a.controls = true; a.src = url; a.className = 'tg-mv-audio';
+      a.addEventListener('ended', () => nav(1));
+      body.appendChild(a);
+    } else if (k === 'vid') {
+      const v = document.createElement('video');
+      v.controls = true; v.src = url; v.className = 'tg-mv-video';
+      v.addEventListener('ended', () => nav(1));
+      body.appendChild(v);
+    } else if (k === 'img') {
+      const img = document.createElement('img');
+      img.src = url; img.className = 'tg-mv-img'; img.alt = f2.fileName;
+      img.addEventListener('click', () => img.classList.toggle('zoom'));
+      body.appendChild(img);
     } else {
-      body.innerHTML = `<div class="maintenance-message">Pré-visualização não disponível para este tipo.</div>`;
+      body.innerHTML = '<div class="maintenance-message">Pré-visualização não disponível para este tipo.</div>';
       const b = document.createElement('button');
       b.className = 'btn-primary'; b.textContent = '⬇ Baixar';
-      b.onclick = async () => { b.disabled = true; const r = await api.telegramDownloadFile(f.id); b.disabled = false; if (r && r.success) alert(`Salvo em: ${r.path}`); };
+      b.onclick = async () => { b.disabled = true; const r = await api.telegramDownloadFile(f2.id); b.disabled = false; if (r && r.success) alert(`Salvo em: ${r.path}`); };
       body.appendChild(b);
     }
-  });
+    updateNav();
+  }
+
+  updateNav();
+  await load(f);
 }
 
 async function renderTelegramFiles() {

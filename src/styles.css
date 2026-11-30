@@ -2974,6 +2974,10 @@ input:focus-visible {
   background: #f47521;
 }
 
+.social-aethoflix {
+  background: linear-gradient(145deg, #7c3aed, #db2777);
+}
+
 .social-spotify {
   background: #1ed760;
   color: #101010;

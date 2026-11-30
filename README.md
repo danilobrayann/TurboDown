@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/turbodown-preview.jpg" alt="TurboDown Preview" width="800">
+  <img src="assets/turbodown-preview.jpg.webp" alt="TurboDown Preview" width="800">
 </p>
 
 ---

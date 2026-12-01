@@ -8,7 +8,7 @@ import {
   Download,
   Globe,
   Cloud,
-  Settings,
+  Settings as SettingsIcon,
   Minus,
   Square,
   X,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { Dashboard } from '@/components/Dashboard'
 import { Downloads } from '@/components/Downloads'
+import { Settings } from '@/components/Settings'
 import { useTheme } from '@/hooks/useTheme'
 
 const api = (window as any).api
@@ -30,7 +31,7 @@ const NAV = [
   { id: 'downloads', label: 'Downloads', icon: Download },
   { id: 'social', label: 'Redes +', icon: Globe },
   { id: 'nuvem', label: 'Nuvem', icon: Cloud },
-  { id: 'settings', label: 'Configurações', icon: Settings },
+  { id: 'settings', label: 'Configurações', icon: SettingsIcon },
 ]
 
 function Placeholder({ tab }: { tab: string }) {
@@ -137,6 +138,8 @@ export default function App() {
             <Dashboard onNavigate={setActive} />
           ) : active === 'downloads' ? (
             <Downloads />
+          ) : active === 'settings' ? (
+            <Settings onNavigate={setActive} />
           ) : (
             <Placeholder tab={active} />
           )}

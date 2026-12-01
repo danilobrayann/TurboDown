@@ -21,6 +21,8 @@ import { Settings } from '@/components/Settings'
 import { Social } from '@/components/Social'
 import { Wallpapers } from '@/components/Wallpapers'
 import { Gemini } from '@/components/Gemini'
+import { YouTube } from '@/components/YouTube'
+import { PlayerBar } from '@/components/PlayerBar'
 import { useTheme } from '@/hooks/useTheme'
 
 const api = (window as any).api
@@ -59,6 +61,7 @@ function Placeholder({ tab }: { tab: string }) {
 // Abas com webview ficam montadas depois da 1ª visita (display:none) —
 // senão o <webview> recarregaria a cada troca de aba.
 const BROWSER_TABS: Record<string, ComponentType> = {
+  home: YouTube,
   social: Social,
   wallpapers: Wallpapers,
   gemini: Gemini,
@@ -66,7 +69,8 @@ const BROWSER_TABS: Record<string, ComponentType> = {
 
 export default function App() {
   const [active, setActive] = useState('dashboard')
-  const [visited, setVisited] = useState<Set<string>>(() => new Set(['dashboard']))
+  // 'home' monta no boot: o player flutuante controla o webview do YouTube
+  const [visited, setVisited] = useState<Set<string>>(() => new Set(['dashboard', 'home']))
   useTheme() // carrega e aplica o tema salvo (accent, vidro, fundo, imagem)
 
   useEffect(() => {
@@ -173,6 +177,9 @@ export default function App() {
           )}
         </main>
       </div>
+
+      {/* ═══ Player flutuante (música do YouTube) ═══ */}
+      <PlayerBar onOpenYouTube={() => setActive('home')} />
     </div>
   )
 }

@@ -372,7 +372,13 @@ function AccountGroup({ onNavigate }: { onNavigate: (t: string) => void }) {
           </div>
           <div className="flex gap-2">
             <button
-              onClick={() => { onNavigate('home'); setTimeout(refreshGoogle, 15000) }}
+              onClick={() => {
+                onNavigate('home')
+                window.dispatchEvent(new CustomEvent('td-navigate-url', {
+                  detail: 'https://accounts.google.com/ServiceLogin?continue=' + encodeURIComponent('https://www.youtube.com'),
+                }))
+                setTimeout(refreshGoogle, 15000)
+              }}
               className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-brand-a to-brand-b px-3.5 py-2 text-xs font-semibold text-white transition hover:opacity-90"
             ><LogIn size={13} /> Entrar com Google</button>
             <button

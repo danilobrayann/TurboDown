@@ -189,6 +189,94 @@ header button {
   -webkit-app-region: no-drag;
 }
 
+/* ═══ Floating Player (port do fp-bar legado) ═══ */
+.fp-bar {
+  --fp-accent: #7ab8ff;
+  --fp-accent2: #a78bfa;
+}
+.fp-bar.fp-theme-0 { --fp-accent: #7ab8ff; --fp-accent2: #a78bfa; }
+.fp-bar.fp-theme-1 { --fp-accent: #34d399; --fp-accent2: #22d3ee; }
+.fp-bar.fp-theme-2 { --fp-accent: #fb7185; --fp-accent2: #f97316; }
+.fp-bar.fp-theme-3 { --fp-accent: #facc15; --fp-accent2: #f472b6; }
+.fp-bar.fp-theme-4 { --fp-accent: #22d3ee; --fp-accent2: #818cf8; }
+.fp-bar.fp-theme-5 { --fp-accent: #a3e635; --fp-accent2: #34d399; }
+.fp-bar.fp-theme-t {
+  --fp-accent: #7ab8ff;
+  --fp-accent2: #a78bfa;
+  background: rgba(16, 16, 24, 0.55) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.fp-btn {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  width: 30px;
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.65);
+  transition: background 0.15s, color 0.15s, transform 0.1s;
+}
+.fp-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.fp-btn:active { transform: scale(0.92); }
+.fp-btn.active { color: var(--fp-accent); }
+
+.fp-cover {
+  animation: fp-spin 14s linear infinite;
+  animation-play-state: paused;
+}
+.fp-bar.playing .fp-cover { animation-play-state: running; }
+@keyframes fp-spin { to { transform: rotate(360deg); } }
+
+.fp-eq { display: none; }
+.fp-bar.playing .fp-eq { display: flex; }
+.fp-eq span {
+  width: 2.5px;
+  border-radius: 2px;
+  background: var(--fp-accent);
+  animation: fp-eq-bounce 0.9s ease-in-out infinite;
+}
+.fp-eq span:nth-child(1) { height: 40%; animation-delay: 0s; }
+.fp-eq span:nth-child(2) { height: 80%; animation-delay: 0.15s; }
+.fp-eq span:nth-child(3) { height: 55%; animation-delay: 0.3s; }
+.fp-eq span:nth-child(4) { height: 70%; animation-delay: 0.45s; }
+@keyframes fp-eq-bounce {
+  0%, 100% { transform: scaleY(0.5); }
+  50% { transform: scaleY(1.4); }
+}
+
+.fp-vol-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.18);
+  outline: none;
+  cursor: pointer;
+}
+.fp-vol-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--fp-accent);
+  cursor: pointer;
+}
+.fp-vol-slider::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border: none;
+  border-radius: 50%;
+  background: var(--fp-accent);
+  cursor: pointer;
+}
+
+.fp-reopen {
+  background: linear-gradient(135deg, #7ab8ff, #a78bfa);
+  box-shadow: 0 6px 20px rgba(122, 184, 255, 0.4), 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
 /* Brilho sutil no topo do card — reflexo de vidro */
 .glass-sheen {
   position: relative;

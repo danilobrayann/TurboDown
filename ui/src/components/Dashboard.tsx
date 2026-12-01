@@ -23,7 +23,7 @@ const SHORTCUTS = [
   { tab: 'nuvem', label: 'Nuvem', sub: 'Seus arquivos', icon: Cloud, tint: 'text-sky-400' },
   { tab: 'downloads', label: 'Downloads', sub: 'Histórico', icon: Download, tint: 'text-emerald-400' },
   { tab: 'wallpapers', label: 'Wallpapers', sub: 'Papéis de parede', icon: Image, tint: 'text-amber-400' },
-  { tab: 'settings', label: 'Config', sub: 'Ajustes', icon: Settings, tint: 'text-violet-400' },
+  { tab: 'settings', label: 'Config', sub: 'Ajustes', icon: Settings, tint: 'text-brand-a' },
 ]
 
 export function Dashboard({ onNavigate }: Props) {
@@ -37,7 +37,7 @@ export function Dashboard({ onNavigate }: Props) {
   const stats = [
     { label: 'Downloads ativos', value: String(activeDownloads), icon: Zap, tint: 'text-amber-400' },
     { label: 'Na nuvem', value: cloud.size, icon: Cloud, tint: 'text-sky-400' },
-    { label: 'Arquivos na nuvem', value: cloud.count, icon: FolderOpen, tint: 'text-violet-400' },
+    { label: 'Arquivos na nuvem', value: cloud.count, icon: FolderOpen, tint: 'text-brand-a' },
     { label: 'Sessão', value: clock.uptime, icon: Clock3, tint: 'text-emerald-400' },
   ]
 
@@ -45,8 +45,8 @@ export function Dashboard({ onNavigate }: Props) {
     <div className="flex flex-col gap-5">
       {/* Hero — relógio com gradiente por horário */}
       <section className="glass-sheen glass relative overflow-hidden rounded-3xl px-8 py-10 text-center">
-        <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-violet-500/15 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-28 -right-20 h-72 w-72 rounded-full bg-fuchsia-500/10 blur-3xl" />
+        <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-brand-a/15 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 -right-20 h-72 w-72 rounded-full bg-brand-b/10 blur-3xl" />
         <div className="relative">
           <p className="text-sm font-medium text-muted-foreground">{clock.greeting}</p>
           <h1
@@ -94,7 +94,7 @@ export function Dashboard({ onNavigate }: Props) {
               />
             ) : (
               <div className="grid h-full w-full place-items-center">
-                <Music size={20} className="text-violet-400" />
+                <Music size={20} className="text-brand-a" />
               </div>
             )}
             <div className="absolute inset-0 grid place-items-center bg-black/30 opacity-0 transition group-hover:opacity-100">
@@ -129,7 +129,7 @@ export function Dashboard({ onNavigate }: Props) {
             <p className="truncate text-xs text-muted-foreground">{upload.name || 'Arquivo(s) na fila'}</p>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 transition-all duration-300"
+                className="h-full rounded-full bg-gradient-to-r from-sky-400 to-brand-a transition-all duration-300"
                 style={{ width: `${upload.pct}%` }}
               />
             </div>

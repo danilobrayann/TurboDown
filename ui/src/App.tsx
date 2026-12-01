@@ -16,6 +16,8 @@ import {
   HardDrive,
 } from 'lucide-react'
 import { Dashboard } from '@/components/Dashboard'
+import { Downloads } from '@/components/Downloads'
+import { useTheme } from '@/hooks/useTheme'
 
 const api = (window as any).api
 
@@ -37,7 +39,7 @@ function Placeholder({ tab }: { tab: string }) {
   return (
     <div className="glass flex flex-1 flex-col items-center justify-center gap-4 rounded-3xl p-10 text-center">
       <div className="grid h-16 w-16 place-items-center rounded-2xl bg-white/[0.06]">
-        <Icon size={28} className="text-violet-400" />
+        <Icon size={28} className="text-brand-a" />
       </div>
       <div>
         <h2 className="text-lg font-bold">{item?.label ?? tab}</h2>
@@ -52,17 +54,18 @@ function Placeholder({ tab }: { tab: string }) {
 
 export default function App() {
   const [active, setActive] = useState('dashboard')
+  useTheme() // carrega e aplica o tema salvo (accent, vidro, fundo, imagem)
 
   return (
     <div className="flex h-full flex-col bg-background text-foreground">
       {/* ═══ Topbar glass — arrastável pela janela sem frame ═══ */}
       <header className="glass-strong mx-3 mt-3 flex h-12 shrink-0 items-center gap-3 rounded-2xl px-4">
         <div className="drag-region flex h-full flex-1 items-center gap-3">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500 to-fuchsia-500 text-xs font-black text-white shadow-lg shadow-violet-500/30">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-brand-a to-brand-b text-xs font-black text-white shadow-lg shadow-brand-a/30">
             TD
           </div>
           <span className="text-sm font-semibold tracking-tight">TurboDown</span>
-          <span className="rounded-md bg-white/[0.06] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-violet-300">
+          <span className="rounded-md bg-white/[0.06] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand-a">
             Beta UI
           </span>
         </div>
@@ -103,7 +106,7 @@ export default function App() {
                 onClick={() => setActive(id)}
                 className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 ${
                   active === id
-                    ? 'bg-gradient-to-r from-violet-500/90 to-fuchsia-500/80 text-white shadow-lg shadow-violet-500/25'
+                    ? 'bg-gradient-to-r from-brand-a/90 to-brand-b/80 text-white shadow-lg shadow-brand-a/25'
                     : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'
                 }`}
               >
@@ -132,6 +135,8 @@ export default function App() {
         <main className="min-w-0 flex-1 overflow-y-auto pr-1">
           {active === 'dashboard' ? (
             <Dashboard onNavigate={setActive} />
+          ) : active === 'downloads' ? (
+            <Downloads />
           ) : (
             <Placeholder tab={active} />
           )}

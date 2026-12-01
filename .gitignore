@@ -54,3 +54,6 @@ $RECYCLE.BIN/
 dist/
 nul
 ytm-rs/target/
+
+# UI React gerada (build do ui/)
+src/ui-dist/

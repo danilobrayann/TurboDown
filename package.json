@@ -6,9 +6,11 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "build:win": "electron-builder --win",
-    "build": "electron-builder",
-    "publish:win": "electron-builder --win --publish always"
+    "build:win": "npm --prefix ui run build && electron-builder --win",
+    "build": "npm --prefix ui run build && electron-builder",
+    "publish:win": "electron-builder --win --publish always",
+    "ui:dev": "npm --prefix ui run dev",
+    "ui:build": "npm --prefix ui run build"
   },
   "keywords": [
     "youtube",

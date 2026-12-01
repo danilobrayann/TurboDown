@@ -1777,7 +1777,16 @@ function createWindow() {
     show: false
   });
 
-  mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  // UI: React (ui-dist) via flag/env, senão legado (index.html)
+  const reactUiUrl = process.env.TURBODOWN_UI_URL;
+  const useReactUi = reactUiUrl || process.env.TURBODOWN_UI === 'react' || store.get('uiMode') === 'react';
+  if (reactUiUrl) {
+    mainWindow.loadURL(reactUiUrl);
+  } else if (useReactUi) {
+    mainWindow.loadFile(path.join(__dirname, 'ui-dist', 'index.html'));
+  } else {
+    mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  }
 
   // Ctrl+Shift+I abre/fecha o DevTools (diagnóstico)
   mainWindow.webContents.on('before-input-event', (event, input) => {

@@ -83,6 +83,15 @@ async function pollMusicMeta() {
       applyDominantColor(meta.cover);
       syncDashHero();
     }
+    // Bridge para a UI React: expõe metadados da faixa via CustomEvent
+    window.dispatchEvent(new CustomEvent('td-nowplaying', {
+      detail: {
+        title: meta.title || '',
+        artist: meta.artist || '',
+        cover: meta.cover || '',
+        coverHQ: meta.coverHQ || ''
+      }
+    }));
   } catch (e) { /* webview ocupado */ }
 }
 setInterval(pollMusicMeta, 5000);

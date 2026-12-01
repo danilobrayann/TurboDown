@@ -1,0 +1,157 @@
+import {
+  MonitorPlay,
+  Cloud,
+  Download,
+  Image,
+  Settings,
+  Play,
+  Music,
+  Upload,
+  Zap,
+  FolderOpen,
+  Clock3,
+} from 'lucide-react'
+import { useClock, useClockGradient } from '@/hooks/useClock'
+import { useActiveDownloads, useCloudStats, useNowPlaying, useUploadProgress } from '@/hooks/useDashboard'
+
+interface Props {
+  onNavigate: (tab: string) => void
+}
+
+const SHORTCUTS = [
+  { tab: 'home', label: 'YouTube', sub: 'Assistir e baixar', icon: MonitorPlay, tint: 'text-red-400' },
+  { tab: 'nuvem', label: 'Nuvem', sub: 'Seus arquivos', icon: Cloud, tint: 'text-sky-400' },
+  { tab: 'downloads', label: 'Downloads', sub: 'Histórico', icon: Download, tint: 'text-emerald-400' },
+  { tab: 'wallpapers', label: 'Wallpapers', sub: 'Papéis de parede', icon: Image, tint: 'text-amber-400' },
+  { tab: 'settings', label: 'Config', sub: 'Ajustes', icon: Settings, tint: 'text-violet-400' },
+]
+
+export function Dashboard({ onNavigate }: Props) {
+  const clock = useClock()
+  const gradient = useClockGradient()
+  const cloud = useCloudStats()
+  const activeDownloads = useActiveDownloads()
+  const upload = useUploadProgress()
+  const track = useNowPlaying()
+
+  const stats = [
+    { label: 'Downloads ativos', value: String(activeDownloads), icon: Zap, tint: 'text-amber-400' },
+    { label: 'Na nuvem', value: cloud.size, icon: Cloud, tint: 'text-sky-400' },
+    { label: 'Arquivos na nuvem', value: cloud.count, icon: FolderOpen, tint: 'text-violet-400' },
+    { label: 'Sessão', value: clock.uptime, icon: Clock3, tint: 'text-emerald-400' },
+  ]
+
+  return (
+    <div className="flex flex-col gap-5">
+      {/* Hero — relógio com gradiente por horário */}
+      <section className="glass-sheen glass relative overflow-hidden rounded-3xl px-8 py-10 text-center">
+        <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-violet-500/15 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 -right-20 h-72 w-72 rounded-full bg-fuchsia-500/10 blur-3xl" />
+        <div className="relative">
+          <p className="text-sm font-medium text-muted-foreground">{clock.greeting}</p>
+          <h1
+            className="mt-2 text-7xl font-black tracking-tight"
+            style={{
+              backgroundImage: gradient || 'linear-gradient(90deg,#8b5cf6,#ec4899)',
+              WebkitBackgroundClip: 'text',
+              backgroundClip: 'text',
+              color: 'transparent',
+            }}
+          >
+            {clock.time}
+          </h1>
+          <p className="mt-2 text-sm capitalize text-muted-foreground">{clock.date}</p>
+        </div>
+      </section>
+
+      {/* Stats */}
+      <section className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        {stats.map(({ label, value, icon: Icon, tint }) => (
+          <div key={label} className="glass glass-sheen flex items-center gap-4 rounded-2xl p-4">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/[0.05]">
+              <Icon size={20} className={tint} />
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-xl font-bold leading-tight">{value}</p>
+              <p className="text-xs text-muted-foreground">{label}</p>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {/* Now playing */}
+      {track && (track.title || track.artist) && (
+        <button
+          onClick={() => onNavigate('home')}
+          className="glass group flex w-full items-center gap-4 rounded-2xl p-4 text-left transition hover:bg-white/[0.06]"
+        >
+          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white/5">
+            {track.coverHQ || track.cover ? (
+              <img
+                src={track.coverHQ || track.cover}
+                alt=""
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+              />
+            ) : (
+              <div className="grid h-full w-full place-items-center">
+                <Music size={20} className="text-violet-400" />
+              </div>
+            )}
+            <div className="absolute inset-0 grid place-items-center bg-black/30 opacity-0 transition group-hover:opacity-100">
+              <Play size={18} className="text-white" />
+            </div>
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+              </span>
+              Tocando agora
+            </p>
+            <p className="mt-0.5 truncate text-sm font-semibold">{track.title || '—'}</p>
+            <p className="truncate text-xs text-muted-foreground">{track.artist || ''}</p>
+          </div>
+        </button>
+      )}
+
+      {/* Upload para a nuvem */}
+      {upload.active && (
+        <button
+          onClick={() => onNavigate('nuvem')}
+          className="glass group flex w-full items-center gap-4 rounded-2xl p-4 text-left transition hover:bg-white/[0.06]"
+        >
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sky-500/15">
+            <Upload size={20} className="text-sky-400" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">{upload.title}</p>
+            <p className="truncate text-xs text-muted-foreground">{upload.name || 'Arquivo(s) na fila'}</p>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 transition-all duration-300"
+                style={{ width: `${upload.pct}%` }}
+              />
+            </div>
+          </div>
+          <span className="text-lg font-bold text-sky-300">{upload.pct}%</span>
+        </button>
+      )}
+
+      {/* Atalhos */}
+      <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
+        {SHORTCUTS.map(({ tab, label, sub, icon: Icon, tint }) => (
+          <button
+            key={tab}
+            onClick={() => onNavigate(tab)}
+            className="glass glass-sheen group rounded-2xl p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/[0.07]"
+          >
+            <Icon size={22} className={`${tint} transition-transform duration-200 group-hover:scale-110`} />
+            <p className="mt-3 text-sm font-semibold">{label}</p>
+            <p className="text-xs text-muted-foreground">{sub}</p>
+          </button>
+        ))}
+      </section>
+    </div>
+  )
+}

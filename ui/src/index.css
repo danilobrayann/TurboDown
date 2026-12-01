@@ -441,3 +441,25 @@ header button {
 .tg-status { font-size: 12px; color: var(--muted-foreground); }
 .tg-status.ok { color: #4ade80; font-weight: 700; }
 .tg-config-btns { display: flex; gap: 8px; }
+
+/* ═══════════ Google (abas múltiplas) ═══════════ */
+.gtab {
+  display: flex; align-items: center; gap: 6px;
+  max-width: 180px; min-width: 0;
+  padding: 6px 10px; border-radius: 10px;
+  background: transparent; border: 1px solid transparent;
+  color: var(--muted-foreground); font-size: 11px; font-weight: 600;
+  cursor: pointer; transition: all .15s; flex-shrink: 0;
+}
+.gtab:hover { background: color-mix(in oklch, var(--foreground) 7%, transparent); color: var(--foreground); }
+.gtab.active { background: color-mix(in oklch, var(--primary) 16%, transparent); border-color: color-mix(in oklch, var(--primary) 35%, transparent); color: var(--foreground); }
+.gtab.private { border-style: dashed; border-color: color-mix(in oklch, #a78bfa 40%, transparent); }
+.gtab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gtab-close {
+  display: grid; place-items: center;
+  width: 16px; height: 16px; border-radius: 5px;
+  font-size: 13px; line-height: 1; flex-shrink: 0;
+  opacity: 0; transition: all .12s;
+}
+.gtab:hover .gtab-close, .gtab.active .gtab-close { opacity: .7; }
+.gtab-close:hover { background: color-mix(in oklch, #ef4444 30%, transparent); color: #fca5a5; opacity: 1 !important; }

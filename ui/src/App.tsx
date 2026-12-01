@@ -24,6 +24,7 @@ import { Gemini } from '@/components/Gemini'
 import { YouTube } from '@/components/YouTube'
 import { PlayerBar } from '@/components/PlayerBar'
 import { Nuvem } from '@/components/Nuvem'
+import { Google } from '@/components/Google'
 import { useTheme } from '@/hooks/useTheme'
 
 const api = (window as any).api
@@ -63,6 +64,7 @@ function Placeholder({ tab }: { tab: string }) {
 // senão o <webview> recarregaria a cada troca de aba.
 const BROWSER_TABS: Record<string, ComponentType> = {
   home: YouTube,
+  google: Google,
   social: Social,
   wallpapers: Wallpapers,
   gemini: Gemini,

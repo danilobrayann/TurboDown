@@ -1,0 +1,302 @@
+[
+  {
+    "label": "SOCIAIS",
+    "links": [
+      {
+        "url": "https://web.whatsapp.com/",
+        "name": "WhatsApp",
+        "icon": "☎"
+      },
+      {
+        "url": "https://web.telegram.org/",
+        "name": "Telegram",
+        "icon": "➤"
+      },
+      {
+        "url": "https://www.instagram.com/",
+        "name": "Instagram",
+        "icon": "◎"
+      },
+      {
+        "url": "https://www.facebook.com/",
+        "name": "Facebook",
+        "icon": "f"
+      },
+      {
+        "url": "https://x.com/",
+        "name": "X",
+        "icon": "X"
+      },
+      {
+        "url": "https://www.tiktok.com/",
+        "name": "TikTok",
+        "icon": "♪"
+      },
+      {
+        "url": "https://www.youtube.com/",
+        "name": "YouTube",
+        "icon": "▶"
+      },
+      {
+        "url": "https://discord.com/app",
+        "name": "Discord",
+        "icon": "◉"
+      },
+      {
+        "url": "https://www.twitch.tv/",
+        "name": "Twitch",
+        "icon": "T"
+      }
+    ]
+  },
+  {
+    "label": "FUTEBOL",
+    "links": [
+      {
+        "url": "https://www.goalzen.site",
+        "name": "Goalzen",
+        "icon": "G"
+      },
+      {
+        "url": "https://www.sofascore.com/pt",
+        "name": "Sofascore",
+        "icon": "S"
+      },
+      {
+        "url": "https://www.flashscore.com/",
+        "name": "Flashscore",
+        "icon": "F"
+      },
+      {
+        "url": "https://www.youtube.com/@getv/streams",
+        "name": "ge tv",
+        "icon": "ge"
+      },
+      {
+        "url": "https://www.youtube.com/@CazeTV",
+        "name": "CazéTV",
+        "icon": "C"
+      },
+      {
+        "url": "https://www.youtube.com/@TNTSportsBR",
+        "name": "TNT Sports",
+        "icon": "TNT"
+      },
+      {
+        "url": "https://www.youtube.com/@espnbrasil/streams",
+        "name": "ESPN Brasil",
+        "icon": "E"
+      },
+      {
+        "url": "https://www.youtube.com/@SportyNetBrasil/streams",
+        "name": "SportyNet Brasil",
+        "icon": "S"
+      },
+      {
+        "url": "https://www.youtube.com/@canalgoatbr/streams",
+        "name": "Canal GoAT BR",
+        "icon": "G"
+      },
+      {
+        "url": "https://www.youtube.com/@itatiaiaesporte/streams",
+        "name": "Itatiaia Esporte",
+        "icon": "I"
+      },
+      {
+        "url": "https://www.youtube.com/@sbt/streams",
+        "name": "SBT",
+        "icon": "S"
+      }
+    ]
+  },
+  {
+    "label": "FILMES E ANIMES",
+    "links": [
+      {
+        "url": "https://www.netflix.com/",
+        "name": "Netflix",
+        "icon": "N"
+      },
+      {
+        "url": "https://www.primevideo.com/",
+        "name": "Prime Video",
+        "icon": "▶"
+      },
+      {
+        "url": "https://www.disneyplus.com/",
+        "name": "Disney+",
+        "icon": "+"
+      },
+      {
+        "url": "https://www.max.com/",
+        "name": "Max",
+        "icon": "M"
+      },
+      {
+        "url": "https://globoplay.globo.com/",
+        "name": "Globoplay",
+        "icon": "G"
+      },
+      {
+        "url": "https://pluto.tv/br",
+        "name": "Pluto TV",
+        "icon": "P"
+      },
+      {
+        "url": "https://www.crunchyroll.com/pt-br",
+        "name": "Crunchyroll",
+        "icon": "C"
+      },
+      {
+        "url": "https://aethoflix.live",
+        "name": "AethoFlix",
+        "icon": "A"
+      }
+    ]
+  },
+  {
+    "label": "MÚSICA",
+    "links": [
+      {
+        "url": "https://open.spotify.com/",
+        "name": "Spotify",
+        "icon": "S"
+      },
+      {
+        "url": "https://music.youtube.com/",
+        "name": "YouTube Music",
+        "icon": "▶"
+      },
+      {
+        "url": "https://www.deezer.com/",
+        "name": "Deezer",
+        "icon": "D"
+      },
+      {
+        "url": "https://music.apple.com/",
+        "name": "Apple Music",
+        "icon": "♫"
+      },
+      {
+        "url": "https://soundcloud.com/",
+        "name": "SoundCloud",
+        "icon": "☁"
+      },
+      {
+        "url": "https://music.amazon.com/",
+        "name": "Amazon Music",
+        "icon": "a"
+      },
+      {
+        "url": "https://tidal.com/",
+        "name": "Tidal",
+        "icon": "◆"
+      },
+      {
+        "url": "https://www.jamendo.com/",
+        "name": "Jamendo",
+        "icon": "J"
+      }
+    ]
+  },
+  {
+    "label": "QUADROS E DIAGRAMAS",
+    "links": [
+      {
+        "url": "https://www.figma.com/figjam/",
+        "name": "FigJam",
+        "icon": "F"
+      },
+      {
+        "url": "https://whimsical.com/",
+        "name": "Whimsical",
+        "icon": "W"
+      },
+      {
+        "url": "https://excalidraw.com/",
+        "name": "Excalidraw",
+        "icon": "E"
+      },
+      {
+        "url": "https://www.mural.co/",
+        "name": "Mural",
+        "icon": "M"
+      },
+      {
+        "url": "https://lucid.co/lucidspark",
+        "name": "Lucidspark",
+        "icon": "L"
+      },
+      {
+        "url": "https://www.canva.com/online-whiteboard/",
+        "name": "Canva Whiteboards",
+        "icon": "C"
+      },
+      {
+        "url": "https://whiteboard.microsoft.com/",
+        "name": "Microsoft Whiteboard",
+        "icon": "M"
+      },
+      {
+        "url": "https://app.diagrams.net/",
+        "name": "Draw.io",
+        "icon": "D"
+      },
+      {
+        "url": "https://affine.pro/",
+        "name": "AFFiNE",
+        "icon": "A"
+      },
+      {
+        "url": "https://stormboard.com/",
+        "name": "Stormboard",
+        "icon": "S"
+      }
+    ]
+  },
+  {
+    "label": "COMPRAS",
+    "links": [
+      {
+        "url": "https://www.mercadolivre.com.br/",
+        "name": "Mercado Livre",
+        "icon": "ML"
+      },
+      {
+        "url": "https://www.kabum.com.br/",
+        "name": "KaBuM!",
+        "icon": "K"
+      },
+      {
+        "url": "https://www.terabyteshop.com.br/",
+        "name": "TerabyteShop",
+        "icon": "TB"
+      },
+      {
+        "url": "https://www.pichau.com.br/",
+        "name": "Pichau",
+        "icon": "P"
+      },
+      {
+        "url": "https://www.amazon.com.br/",
+        "name": "Amazon Brasil",
+        "icon": "a"
+      },
+      {
+        "url": "https://shopee.com.br/",
+        "name": "Shopee",
+        "icon": "S"
+      },
+      {
+        "url": "https://pt.aliexpress.com/",
+        "name": "AliExpress",
+        "icon": "A"
+      },
+      {
+        "url": "https://www.magazineluiza.com.br/",
+        "name": "Magalu",
+        "icon": "M"
+      }
+    ]
+  }
+]

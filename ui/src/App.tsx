@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState, type ComponentType } from 'react'
 import {
   LayoutDashboard,
   MonitorPlay,
@@ -18,6 +18,9 @@ import {
 import { Dashboard } from '@/components/Dashboard'
 import { Downloads } from '@/components/Downloads'
 import { Settings } from '@/components/Settings'
+import { Social } from '@/components/Social'
+import { Wallpapers } from '@/components/Wallpapers'
+import { Gemini } from '@/components/Gemini'
 import { useTheme } from '@/hooks/useTheme'
 
 const api = (window as any).api
@@ -53,9 +56,22 @@ function Placeholder({ tab }: { tab: string }) {
   )
 }
 
+// Abas com webview ficam montadas depois da 1ª visita (display:none) —
+// senão o <webview> recarregaria a cada troca de aba.
+const BROWSER_TABS: Record<string, ComponentType> = {
+  social: Social,
+  wallpapers: Wallpapers,
+  gemini: Gemini,
+}
+
 export default function App() {
   const [active, setActive] = useState('dashboard')
+  const [visited, setVisited] = useState<Set<string>>(() => new Set(['dashboard']))
   useTheme() // carrega e aplica o tema salvo (accent, vidro, fundo, imagem)
+
+  useEffect(() => {
+    setVisited((v) => (v.has(active) ? v : new Set(v).add(active)))
+  }, [active])
 
   return (
     <div className="flex h-full flex-col bg-background text-foreground">
@@ -133,15 +149,27 @@ export default function App() {
         </aside>
 
         {/* ═══ Conteúdo ═══ */}
-        <main className="min-w-0 flex-1 overflow-y-auto pr-1">
-          {active === 'dashboard' ? (
+        <main className="flex min-w-0 flex-1 flex-col overflow-hidden pr-1">
+          <div className={active === 'dashboard' ? 'flex min-h-0 flex-1 flex-col overflow-y-auto' : 'hidden'}>
             <Dashboard onNavigate={setActive} />
-          ) : active === 'downloads' ? (
+          </div>
+          <div className={active === 'downloads' ? 'flex min-h-0 flex-1 flex-col overflow-y-auto' : 'hidden'}>
             <Downloads />
-          ) : active === 'settings' ? (
+          </div>
+          <div className={active === 'settings' ? 'flex min-h-0 flex-1 flex-col overflow-y-auto' : 'hidden'}>
             <Settings onNavigate={setActive} />
-          ) : (
-            <Placeholder tab={active} />
+          </div>
+          {Object.entries(BROWSER_TABS).map(([id, Comp]) =>
+            visited.has(id) ? (
+              <div key={id} className={active === id ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
+                <Comp />
+              </div>
+            ) : null,
+          )}
+          {!BROWSER_TABS[active] && !['dashboard', 'downloads', 'settings'].includes(active) && (
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+              <Placeholder tab={active} />
+            </div>
           )}
         </main>
       </div>

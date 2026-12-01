@@ -23,6 +23,7 @@ import { Wallpapers } from '@/components/Wallpapers'
 import { Gemini } from '@/components/Gemini'
 import { YouTube } from '@/components/YouTube'
 import { PlayerBar } from '@/components/PlayerBar'
+import { Nuvem } from '@/components/Nuvem'
 import { useTheme } from '@/hooks/useTheme'
 
 const api = (window as any).api
@@ -162,6 +163,9 @@ export default function App() {
           </div>
           <div className={active === 'settings' ? 'flex min-h-0 flex-1 flex-col overflow-y-auto' : 'hidden'}>
             <Settings onNavigate={setActive} />
+          </div>
+          <div className={active === 'nuvem' ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'hidden'}>
+            <Nuvem />
           </div>
           {Object.entries(BROWSER_TABS).map(([id, Comp]) =>
             visited.has(id) ? (

@@ -668,6 +668,47 @@ function InterfaceGroup() {
         {getInterface(current).description}
       </p>
 
+      {/* Lista de todas as interfaces em construção */}
+      <div className="mt-2 flex flex-col gap-2">
+        {INTERFACES.map((i) => {
+          const isCurrent = i.id === current
+          return (
+            <div
+              key={i.id}
+              className={`flex items-center gap-3 rounded-xl border p-3 transition ${
+                isCurrent
+                  ? 'border-brand-a/50 bg-brand-a/10'
+                  : 'border-white/[0.07] bg-white/[0.03]'
+              }`}
+            >
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-2 text-sm font-semibold">
+                  {i.label}
+                  {isCurrent && (
+                    <span className="rounded-md bg-brand-a/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-brand-a">
+                      Ativa
+                    </span>
+                  )}
+                </p>
+                <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{i.description}</p>
+              </div>
+              {!isCurrent && (
+                <button
+                  onClick={() => {
+                    if (confirm(`Trocar para "${i.label}"? O app vai reiniciar.`)) {
+                      setInterfaceId(i.id)
+                    }
+                  }}
+                  className="shrink-0 rounded-lg bg-white/[0.07] px-3 py-1.5 text-xs font-semibold transition hover:bg-brand-a/20 hover:text-brand-a"
+                >
+                  Usar
+                </button>
+              )}
+            </div>
+          )
+        })}
+      </div>
+
       <div className="mt-3 border-t border-white/[0.07] pt-4">
         <p className="text-xs leading-relaxed text-muted-foreground">
           A <strong>interface clássica</strong> continua disponível com todos os recursos —

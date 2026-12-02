@@ -20,6 +20,12 @@ export const INTERFACES: InterfaceDef[] = [
     description: 'Interface atual — vidro, gradientes e temas customizáveis',
     component: lazy(() => import('@/App')),
   },
+  {
+    id: 'aurora',
+    label: 'TurboDown Aurora',
+    description: 'Rail de ícones, orbes de luz e superfícies neon — visual alternativo',
+    component: lazy(() => import('@/interfaces/Aurora')),
+  },
 ]
 
 const STORAGE_KEY = 'td-ui-interface'

@@ -550,3 +550,69 @@ html.light .fp-bar .hover\:bg-white\/10:hover { background-color: rgb(255 255 25
 @media (prefers-reduced-motion: reduce) {
   .dash-art { animation: none; }
 }
+
+/* ═══ Interface Aurora — rail de ícones + superfícies neon sólidas ═══ */
+.aurora-orb {
+  position: absolute; border-radius: 50%;
+  filter: blur(100px); pointer-events: none; z-index: 0;
+  opacity: .22;
+}
+.aurora-orb-1 {
+  width: 560px; height: 560px; top: -220px; left: -140px;
+  background: radial-gradient(circle, var(--td-brand-a, #8b5cf6), transparent 68%);
+  animation: aurora-float 20s ease-in-out infinite alternate;
+}
+.aurora-orb-2 {
+  width: 480px; height: 480px; bottom: -200px; right: -100px;
+  background: radial-gradient(circle, var(--td-brand-b, #d946ef), transparent 68%);
+  animation: aurora-float 26s ease-in-out infinite alternate-reverse;
+}
+.aurora-orb-3 {
+  width: 380px; height: 380px; top: 34%; left: 44%;
+  background: radial-gradient(circle, #0ea5e9, transparent 70%);
+  opacity: .12;
+  animation: aurora-float 32s ease-in-out infinite alternate;
+}
+@keyframes aurora-float {
+  from { transform: translate(0, 0) scale(1); }
+  to   { transform: translate(70px, 50px) scale(1.18); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aurora-orb { animation: none; }
+}
+
+/* Painéis da Aurora: fundos escuros sólidos com borda neon sutil + glow */
+.iface-aurora .glass {
+  background: rgba(15, 15, 27, .82);
+  border-color: rgba(139, 92, 246, .16);
+  box-shadow:
+    0 10px 36px -14px rgba(0, 0, 0, .7),
+    0 0 0 1px rgba(139, 92, 246, .05),
+    inset 0 1px 0 rgba(255, 255, 255, .05);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+}
+.iface-aurora .dark .glass,
+.iface-aurora .glass {
+  box-shadow:
+    0 10px 36px -14px rgba(0, 0, 0, .7),
+    0 0 24px -12px var(--td-brand-a, #8b5cf6),
+    inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.iface-aurora .glass-strong {
+  background: rgba(10, 10, 20, .92);
+  border-color: rgba(139, 92, 246, .22);
+  box-shadow:
+    0 14px 48px -16px rgba(0, 0, 0, .8),
+    0 0 32px -14px var(--td-brand-a, #8b5cf6),
+    inset 0 1px 0 rgba(255, 255, 255, .06);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+}
+.iface-aurora .glass-sheen::before {
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .05) 48%, transparent 62%);
+}
+/* Itens de nav e botões herdam o fundo escuro */
+.iface-aurora button:hover:not(:disabled) {
+  transition: background .15s ease, box-shadow .15s ease;
+}

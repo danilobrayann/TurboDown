@@ -162,6 +162,11 @@ export function applyTheme(theme: Theme) {
     root.style.setProperty('--scrollbar-thumb', 'rgba(255,255,255,0.15)')
   }
 
+  // Tinta dos painéis de vidro — cards/sidebar/topbar refletem a cor do
+  // tema em vez de ficarem só com branco translúcido
+  root.style.setProperty('--td-glass-tint', hexToRgba(accent, isLight ? 0.1 : 0.16))
+  root.style.setProperty('--td-glass-tint-strong', hexToRgba(accent, isLight ? 0.06 : 0.1))
+
   // Alias pro CSS legado (.tg-*) que usa --glass-bg
   root.style.setProperty('--glass-bg', 'var(--td-glass-bg)')
 

@@ -106,7 +106,9 @@ function AppearanceGroup({ theme, apply }: { theme: Theme; apply: (t: Partial<Th
             value={PRESETS[theme.preset] ? theme.preset : ''}
             onChange={(e) => {
               const p = PRESETS[e.target.value]
-              if (p) apply({ ...p, backgroundImage: theme.backgroundImage })
+              // Trocar de tema limpa a imagem de fundo — senão ela
+              // continua por cima e as cores do tema não aparecem
+              if (p) apply({ ...p, backgroundImage: null })
             }}
             className="min-w-0 flex-1 cursor-pointer rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2.5 text-sm font-medium text-foreground outline-none transition hover:bg-white/[0.09] focus:border-brand-a/60"
           >
@@ -129,7 +131,7 @@ function AppearanceGroup({ theme, apply }: { theme: Theme; apply: (t: Partial<Th
       <Section title="🖌️ Cores">
         <div className="grid gap-4 sm:grid-cols-2">
           <ColorField label="Cor de Destaque" value={theme.accentColor} onChange={(v) => apply({ accentColor: v })} />
-          <ColorField label="Cor de Fundo" value={theme.bgColor} onChange={(v) => apply({ bgColor: v })} />
+          <ColorField label="Cor de Fundo" value={theme.bgColor} onChange={(v) => apply({ bgColor: v, backgroundImage: null })} />
         </div>
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
@@ -158,7 +160,7 @@ function AppearanceGroup({ theme, apply }: { theme: Theme; apply: (t: Partial<Th
       <Section title="🌈 Gradiente de fundo">
         <div className="flex items-center justify-between">
           <span className="text-xs font-medium text-muted-foreground">Ativar gradiente</span>
-          <Toggle checked={theme.gradientEnabled} onChange={(v) => apply({ gradientEnabled: v })} />
+          <Toggle checked={theme.gradientEnabled} onChange={(v) => apply({ gradientEnabled: v, ...(v ? { backgroundImage: null } : {}) })} />
         </div>
         {theme.gradientEnabled && (
           <div className="mt-1 flex flex-col gap-4">
@@ -168,8 +170,8 @@ function AppearanceGroup({ theme, apply }: { theme: Theme; apply: (t: Partial<Th
                 className="w-full accent-brand-a" />
             </Row>
             <div className="grid gap-4 sm:grid-cols-2">
-              <ColorField label="Cor 1" value={theme.gradientColor1} onChange={(v) => apply({ gradientColor1: v })} />
-              <ColorField label="Cor 2" value={theme.gradientColor2} onChange={(v) => apply({ gradientColor2: v })} />
+              <ColorField label="Cor 1" value={theme.gradientColor1} onChange={(v) => apply({ gradientColor1: v, backgroundImage: null })} />
+              <ColorField label="Cor 2" value={theme.gradientColor2} onChange={(v) => apply({ gradientColor2: v, backgroundImage: null })} />
             </div>
           </div>
         )}

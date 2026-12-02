@@ -154,7 +154,9 @@ body.transparent-mode {
 /* ═══ TurboDown Glass — camada de efeitos sobre o tema shadcn ═══ */
 
 .glass {
-  background: var(--td-glass-bg, oklch(1 0 0 / 55%));
+  background:
+    linear-gradient(var(--td-glass-tint, transparent), var(--td-glass-tint, transparent)),
+    var(--td-glass-bg, oklch(1 0 0 / 55%));
   backdrop-filter: blur(var(--glass-blur, 18px)) saturate(160%);
   -webkit-backdrop-filter: blur(var(--glass-blur, 18px)) saturate(160%);
   border: 1px solid var(--glass-border, oklch(1 0 0 / 18%));
@@ -170,7 +172,9 @@ body.transparent-mode {
 }
 
 .glass-strong {
-  background: var(--td-glass-bg-strong, oklch(0.16 0.03 285 / 72%));
+  background:
+    linear-gradient(var(--td-glass-tint-strong, transparent), var(--td-glass-tint-strong, transparent)),
+    var(--td-glass-bg-strong, oklch(0.16 0.03 285 / 72%));
   backdrop-filter: blur(calc(var(--glass-blur, 18px) + 10px)) saturate(180%);
   -webkit-backdrop-filter: blur(calc(var(--glass-blur, 18px) + 10px)) saturate(180%);
   border: 1px solid var(--glass-border, oklch(1 0 0 / 12%));
@@ -529,8 +533,8 @@ html.light .fp-bar .hover\:bg-white\/10:hover { background-color: rgb(255 255 25
 /* ═══ Arte do álbum no hero do dashboard ═══ */
 .dash-art-wrap { display: flex; flex-direction: column; align-items: center; }
 .dash-art {
-  width: clamp(140px, 22vw, 220px);
-  height: clamp(140px, 22vw, 220px);
+  width: clamp(96px, 13vw, 148px);
+  height: clamp(96px, 13vw, 148px);
   object-fit: cover;
   border-radius: 28px;
   box-shadow:

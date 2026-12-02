@@ -12,6 +12,7 @@ export interface Theme {
   transparencyEnabled: boolean
   backgroundImage: string | null
   preset: string
+  textColor?: string // '' = automático (segue o tema)
 }
 
 export const PRESETS: Record<string, Theme> = {
@@ -141,6 +142,14 @@ export function applyTheme(theme: Theme) {
     root.style.setProperty('--td-glass-bg', `rgba(255,255,255,${(opacity / 100 * 0.5).toFixed(2)})`)
     root.style.setProperty('--td-glass-bg-strong', `rgba(20,20,35,${Math.min(0.85, opacity / 100 + 0.35).toFixed(2)})`)
     root.style.setProperty('--scrollbar-thumb', 'rgba(255,255,255,0.15)')
+  }
+
+  // Cor do texto customizada (opcional) — deriva secundária/secundária da cor
+  if (theme.textColor) {
+    root.style.setProperty('--foreground', theme.textColor)
+    root.style.setProperty('--text-primary', theme.textColor)
+    root.style.setProperty('--text-secondary', hexToRgba(theme.textColor, 0.7))
+    root.style.setProperty('--text-muted', hexToRgba(theme.textColor, 0.45))
   }
 
   // Modo transparente

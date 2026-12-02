@@ -117,6 +117,27 @@ function AppearanceGroup({ theme, apply }: { theme: Theme; apply: (t: Partial<Th
           <ColorField label="Cor de Destaque" value={theme.accentColor} onChange={(v) => apply({ accentColor: v })} />
           <ColorField label="Cor de Fundo" value={theme.bgColor} onChange={(v) => apply({ bgColor: v })} />
         </div>
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <ColorField
+              label="Cor do Texto"
+              value={theme.textColor || '#ffffff'}
+              onChange={(v) => apply({ textColor: v })}
+            />
+          </div>
+          {theme.textColor && (
+            <button
+              onClick={() => apply({ textColor: '' })}
+              className="shrink-0 rounded-lg bg-white/[0.06] px-3 py-2 text-[11px] font-semibold text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
+              title="Voltar pra cor automática do tema"
+            >
+              Auto
+            </button>
+          )}
+        </div>
+        {theme.textColor && (
+          <p className="-mt-2 text-[11px] text-muted-foreground/70">Cor personalizada ativa — clique em Auto pra voltar ao padrão do tema.</p>
+        )}
       </Section>
 
       {/* Gradiente */}

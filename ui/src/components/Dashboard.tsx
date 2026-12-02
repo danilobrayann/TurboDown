@@ -91,6 +91,11 @@ export function Dashboard({ onNavigate }: Props) {
                 src={track.coverHQ || track.cover}
                 alt=""
                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                onError={(e) => {
+                  // maxresdefault 404 em vários vídeos — cai pro hqdefault
+                  const img = e.currentTarget
+                  if (track.cover && img.src !== track.cover) img.src = track.cover
+                }}
               />
             ) : (
               <div className="grid h-full w-full place-items-center">

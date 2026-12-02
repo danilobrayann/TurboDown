@@ -277,7 +277,7 @@ export function PlayerBar({ onOpenYouTube }: { onOpenYouTube: () => void }) {
         title="Abrir player"
         style={{ background: 'linear-gradient(135deg, var(--fp-accent, #7ab8ff), var(--fp-accent2, #a78bfa))' }}
       >
-        {cover ? <img src={cover} alt="" className="h-full w-full object-cover" /> : <Music size={18} className="text-black/70" />}
+        {cover ? <img src={cover} alt="" className="h-full w-full object-cover" onError={(e) => { const i = e.currentTarget; if (cover && !i.src.endsWith('/hqdefault.jpg')) i.src = cover.replace('maxresdefault', 'hqdefault') }} /> : <Music size={18} className="text-black/70" />}
       </button>
     )
   }
@@ -294,7 +294,7 @@ export function PlayerBar({ onOpenYouTube }: { onOpenYouTube: () => void }) {
         {/* Capa + eq */}
         <button onClick={onOpenYouTube} className="fp-disc-wrap relative h-11 w-11 shrink-0" title="Abrir no YouTube">
           <div className="fp-cover absolute inset-0 overflow-hidden rounded-full border-2 border-white/15 bg-white/5">
-            {cover && <img src={cover} alt="" className="h-full w-full object-cover" />}
+            {cover && <img src={cover} alt="" className="h-full w-full object-cover" onError={(e) => { const i = e.currentTarget; if (!i.src.endsWith('/hqdefault.jpg')) i.src = i.src.replace('maxresdefault', 'hqdefault') }} />}
           </div>
           <div className="fp-eq pointer-events-none absolute -bottom-0.5 -right-0.5 flex h-4 items-end gap-[2px]">
             <span /><span /><span /><span />

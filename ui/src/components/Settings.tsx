@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Palette, Download, User, Wrench,
+  Palette, Download, User, Wrench, LayoutTemplate,
   FolderOpen, RefreshCw,
   Upload, Image as ImageIcon, Trash2, CheckCircle2,
   ChevronDown, ChevronUp, LogIn, LogOut,
@@ -14,6 +14,7 @@ const GROUPS = [
   { id: 'downloads', label: 'Downloads', icon: Download },
   { id: 'conta', label: 'Conta', icon: User },
   { id: 'diagnostico', label: 'Diagnóstico', icon: Wrench },
+  { id: 'interface', label: 'Interface', icon: LayoutTemplate },
 ] as const
 
 type GroupId = (typeof GROUPS)[number]['id']
@@ -603,6 +604,32 @@ function DiagnosticsGroup() {
   )
 }
 
+// ── Interface (volta pra UI clássica) ────────────────────────────────────────
+function InterfaceGroup() {
+  return (
+    <Section title="🧪 Interface">
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Você está usando a <strong>nova interface</strong> (beta). A interface clássica
+        continua disponível com todos os recursos — temas, nuvem e configurações são
+        compartilhados entre as duas.
+      </p>
+      <button
+        onClick={() => {
+          if (confirm('Voltar para a interface clássica? O app vai reiniciar.')) {
+            api.setUiMode?.('legacy')
+          }
+        }}
+        className="flex h-10 items-center justify-center gap-2 rounded-xl bg-white/[0.06] text-sm font-semibold transition hover:bg-white/10"
+      >
+        ← Voltar para a interface clássica
+      </button>
+      <p className="text-[11px] text-muted-foreground/70">
+        Dica: na interface clássica, em Configurações → Interface, você pode voltar pra cá quando quiser.
+      </p>
+    </Section>
+  )
+}
+
 // ── Settings (raiz) ──────────────────────────────────────────────────────────
 export function Settings({ onNavigate }: { onNavigate: (t: string) => void }) {
   const [group, setGroup] = useState<GroupId>('aparencia')
@@ -646,6 +673,7 @@ export function Settings({ onNavigate }: { onNavigate: (t: string) => void }) {
       {group === 'downloads' && <DownloadsGroup />}
       {group === 'conta' && <AccountGroup onNavigate={onNavigate} />}
       {group === 'diagnostico' && <DiagnosticsGroup />}
+      {group === 'interface' && <InterfaceGroup />}
     </div>
   )
 }

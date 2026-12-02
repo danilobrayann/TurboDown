@@ -5,6 +5,7 @@ import {
   Loader2, ListVideo, Music2, ChevronDown, ChevronUp, History,
 } from 'lucide-react'
 import { api } from '@/lib/api'
+import { formatBytes } from '@/lib/format'
 import { useDownloads, useHistory, type DlItem, type DlStatus } from '@/hooks/useDownloads'
 
 const AUDIO_FORMATS = new Set(['mp3', 'm4a', 'opus'])
@@ -59,7 +60,7 @@ export function Downloads() {
     const load = async () => {
       try {
         const s = await api.getDownloadSpace?.()
-        if (s) setSpace(s.free || s)
+        if (s?.freeBytes != null) setSpace(formatBytes(s.freeBytes))
       } catch {}
     }
     load()
@@ -190,7 +191,7 @@ export function Downloads() {
             <p className="truncate text-sm font-medium" title={dl.downloadPath}>{dl.downloadPath || '—'}</p>
           </div>
           {space && <span className="rounded-lg bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-400">Livre: {space}</span>}
-          <button onClick={() => api.getDownloadSpace && api.getDownloadSpace().then((s: any) => s && setSpace(s.free || s))} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-white/10 hover:text-foreground" title="Atualizar espaço">
+          <button onClick={async () => { const s = await api.getDownloadSpace?.(); if (s?.freeBytes != null) setSpace(formatBytes(s.freeBytes)) }} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-white/10 hover:text-foreground" title="Atualizar espaço">
             <RefreshCw size={14} />
           </button>
           <button onClick={changePath} className="rounded-lg bg-white/[0.06] px-3 py-1.5 text-xs font-medium transition hover:bg-white/10">Alterar</button>

@@ -24,7 +24,13 @@ const REPEAT_JS = `document.querySelector('ytmusic-player-bar .repeat-button, yt
 const META_JS = `(() => {
   const v = document.querySelector('video.html5-main-video') || document.querySelector('video');
   if (!v) return null;
-  const videoId = new URLSearchParams(location.search).get('v') || '';
+  // videoId: ?v=, /shorts/, /live/, /embed/ ou youtu.be
+  let videoId = new URLSearchParams(location.search).get('v') || '';
+  if (!videoId) {
+    const m = location.pathname.match(/\\/(?:shorts|live|embed|v)\\/([A-Za-z0-9_-]{11})/);
+    if (m) videoId = m[1];
+  }
+  if (!videoId && location.hostname === 'youtu.be') videoId = location.pathname.slice(1, 12);
   let title = '', artist = '';
   if (location.pathname.startsWith('/watch')) {
     const titleEl = document.querySelector('h1 yt-formatted-string, #title h1 yt-formatted-string, h1');
@@ -39,9 +45,18 @@ const META_JS = `(() => {
   const titleEl2 = bar ? bar.querySelector('.title') : null;
   const subEl = bar ? bar.querySelector('.subtitle') : null;
   const sub = subEl ? subEl.textContent.trim() : '';
+  // Fallbacks de imagem: player-bar do YT Music > og:image > poster do vídeo
+  let cover = '';
+  if (videoId) cover = 'https://i.ytimg.com/vi/' + videoId + '/hqdefault.jpg';
+  if (!cover && img) cover = img.src || img.getAttribute('src') || '';
+  if (!cover) {
+    const og = document.querySelector('meta[property="og:image"]');
+    if (og) cover = og.getAttribute('content') || '';
+  }
+  if (!cover) cover = poster;
   return {
-    cover: videoId ? 'https://i.ytimg.com/vi/' + videoId + '/hqdefault.jpg' : (img ? (img.src || img.getAttribute('src') || poster) : poster),
-    coverHQ: videoId ? 'https://i.ytimg.com/vi/' + videoId + '/maxresdefault.jpg' : poster,
+    cover,
+    coverHQ: videoId ? 'https://i.ytimg.com/vi/' + videoId + '/maxresdefault.jpg' : cover,
     title: title || (titleEl2 ? titleEl2.textContent.trim() : ''),
     artist: artist || sub.split('\\u2022')[0].trim() || sub.split(' - ')[0].trim() || ''
   };
@@ -296,7 +311,8 @@ export function PlayerBar({ onOpenYouTube }: { onOpenYouTube: () => void }) {
         <div className="flex shrink-0 items-center gap-1">
           <button onClick={() => { exec(SHUFFLE_JS); setShuffleOn(!shuffleOn) }} className={`fp-btn ${shuffleOn ? 'active' : ''}`} title="Aleatório"><Shuffle size={15} /></button>
           <button onClick={() => exec(PREV_JS)} className="fp-btn" title="Anterior"><SkipBack size={17} /></button>
-          <button onClick={toggle} className="fp-btn fp-play mx-1 grid h-9 w-9 place-items-center rounded-full bg-white text-black transition hover:scale-105">
+          <button onClick={toggle} className="fp-btn fp-play mx-1 h-10 w-10 shrink-0 rounded-full text-white transition hover:scale-105"
+            style={{ background: 'linear-gradient(135deg, var(--fp-accent, #7ab8ff), var(--fp-accent2, #a78bfa))' }}>
             {paused ? <Play size={17} className="ml-0.5" /> : <Pause size={17} />}
           </button>
           <button onClick={() => exec(NEXT_JS)} className="fp-btn" title="Próximo"><SkipForward size={17} /></button>

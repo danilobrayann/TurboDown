@@ -114,6 +114,9 @@ export function applyTheme(theme: Theme) {
   root.style.setProperty('--ring', accent)
   root.style.setProperty('--sidebar-primary', accent)
   root.style.setProperty('--sidebar-ring', accent)
+  // O fundo (imagem/gradiente/sólido) fica no <body> — o root do app fica
+  // transparente pra imagem de fundo e o modo transparent aparecerem.
+  root.style.setProperty('--background', 'transparent')
 
   // Glass
   const blur = theme.glassBlur !== undefined ? theme.glassBlur : 12

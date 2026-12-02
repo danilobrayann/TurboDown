@@ -121,6 +121,7 @@ window.api = {
   telegramAddWatchFolder: (folderPath) => ipcRenderer.invoke('telegram-add-watch-folder', folderPath),
   telegramRemoveWatchFolder: (folderPath) => ipcRenderer.invoke('telegram-remove-watch-folder', folderPath),
   telegramBackupIndex: () => ipcRenderer.invoke('telegram-backup-index'),
+  setUiMode: (mode) => ipcRenderer.invoke('set-ui-mode', mode),
   resolveNavigationTarget,
 
   // IPC event listeners

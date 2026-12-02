@@ -2469,6 +2469,16 @@ if (btnImportSettings) {
   });
 }
 
+// Seletor de interface: clássico ↔ React (reinicia o app)
+const btnSwitchUiReact = document.getElementById('btn-switch-ui-react');
+if (btnSwitchUiReact) {
+  btnSwitchUiReact.addEventListener('click', () => {
+    if (confirm('Experimentar a nova interface? O app vai reiniciar. Você pode voltar por aqui depois.')) {
+      api.setUiMode('react');
+    }
+  });
+}
+
 const GOOGLE_HOME_URL = 'https://www.google.com/';
 const GOOGLE_HISTORY_KEY = 'turbodown-google-history';
 const GOOGLE_BOOKMARKS_KEY = 'turbodown-google-bookmarks';

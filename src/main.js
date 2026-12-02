@@ -1777,7 +1777,7 @@ function createWindow() {
     show: false
   });
 
-  // UI: React (ui-dist) via flag/env, senão legado (index.html)
+  // UI: React (ui-dist) via flag/env/store, senão legado (index.html)
   const reactUiUrl = process.env.TURBODOWN_UI_URL;
   const useReactUi = reactUiUrl || process.env.TURBODOWN_UI === 'react' || store.get('uiMode') === 'react';
   if (reactUiUrl) {
@@ -3012,6 +3012,13 @@ ipcMain.handle('get-onboarding-done', () => Boolean(store.get('onboardingDone'))
 ipcMain.handle('set-onboarding-done', () => {
   store.set('onboardingDone', true);
   return true;
+});
+
+// Troca de interface (legado ↔ React) — grava preferência e reinicia o app
+ipcMain.handle('set-ui-mode', (_event, mode) => {
+  if (mode === 'react' || mode === 'legacy') store.set('uiMode', mode);
+  app.relaunch();
+  app.exit(0);
 });
 
 // ─── Sugestões de busca do YouTube ───────────────────────────────────────────

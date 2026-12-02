@@ -9,6 +9,7 @@ import {
   Globe,
   Cloud,
   Settings as SettingsIcon,
+  Menu,
   Minus,
   Square,
   X,
@@ -72,6 +73,7 @@ const BROWSER_TABS: Record<string, ComponentType> = {
 
 export default function App() {
   const [active, setActive] = useState('dashboard')
+  const [sidebarOpen, setSidebarOpen] = useState(true)
   // 'home' monta no boot: o player flutuante controla o webview do YouTube
   const [visited, setVisited] = useState<Set<string>>(() => new Set(['dashboard', 'home']))
   useTheme() // carrega e aplica o tema salvo (accent, vidro, fundo, imagem)
@@ -85,6 +87,13 @@ export default function App() {
       {/* ═══ Topbar glass — arrastável pela janela sem frame ═══ */}
       <header className="glass-strong mx-3 mt-3 flex h-12 shrink-0 items-center gap-3 rounded-2xl px-4">
         <div className="drag-region flex h-full flex-1 items-center gap-3">
+          <button
+            onClick={() => setSidebarOpen((v) => !v)}
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
+            title={sidebarOpen ? 'Recolher menu' : 'Expandir menu'}
+          >
+            <Menu size={16} />
+          </button>
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-brand-a to-brand-b text-xs font-black text-white shadow-lg shadow-brand-a/30">
             TD
           </div>
@@ -121,7 +130,8 @@ export default function App() {
       </header>
 
       <div className="flex min-h-0 flex-1 gap-3 p-3">
-        {/* ═══ Sidebar glass ═══ */}
+        {/* ═══ Sidebar glass (recolhível) ═══ */}
+        {sidebarOpen && (
         <aside className="glass flex w-56 shrink-0 flex-col gap-1 overflow-y-auto rounded-2xl p-3">
           <nav className="flex flex-1 flex-col gap-1">
             {NAV.map(({ id, label, icon: Icon }) => (
@@ -154,6 +164,7 @@ export default function App() {
             </p>
           </div>
         </aside>
+        )}
 
         {/* ═══ Conteúdo ═══ */}
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden pr-1">
@@ -176,7 +187,7 @@ export default function App() {
               </div>
             ) : null,
           )}
-          {!BROWSER_TABS[active] && !['dashboard', 'downloads', 'settings'].includes(active) && (
+          {!BROWSER_TABS[active] && !['dashboard', 'downloads', 'settings', 'nuvem'].includes(active) && (
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
               <Placeholder tab={active} />
             </div>

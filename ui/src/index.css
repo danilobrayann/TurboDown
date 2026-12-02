@@ -500,3 +500,28 @@ html.light .fp-bar .hover\:bg-white\/10:hover { background-color: rgb(255 255 25
 @media (prefers-reduced-motion: reduce) {
   .liquify, .liquify-soft { filter: none; }
 }
+
+/* ═══ Capa do álbum como fundo do dashboard (port do legado) ═══ */
+.dash-cover-bg {
+  position: absolute; inset: -32px;
+  background-size: cover; background-position: center;
+  filter: brightness(.6) saturate(1.15);
+  opacity: 0; transform: scale(1.12);
+  transition: opacity .8s ease;
+  pointer-events: none; z-index: 0;
+}
+.dash-cover-bg.on {
+  opacity: 1;
+  animation: dash-cover-drift 24s ease-in-out infinite alternate;
+}
+@keyframes dash-cover-drift {
+  from { transform: scale(1.12) translate(0, 0); }
+  to   { transform: scale(1.2) translate(-1.5%, 1%); }
+}
+/* Com a capa tocando, os cards ficam translúcidos pra arte aparecer */
+.dash-cover-on .glass {
+  background: color-mix(in oklab, var(--foreground) 9%, transparent);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+.dash-cover-on .glass-sheen { background: color-mix(in oklab, var(--foreground) 12%, transparent); }

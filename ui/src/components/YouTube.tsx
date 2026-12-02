@@ -28,7 +28,65 @@ interface WebviewTag extends HTMLElement {
   loadURL(url: string): void
   getURL(): string
   executeJavaScript(code: string, userGesture?: boolean): Promise<any>
+  insertCSS(css: string): void
 }
+
+// ── Injeções no webview (port de renderer.js injectWebviewEnhancements) ─────
+// Esconde ads no DOM, clica pular anúncio e spoofa fingerprint anti-bot.
+const COSMETIC_AD_CSS = `
+  ytd-display-ad-renderer, ytd-compact-promoted-video-renderer,
+  ytd-promoted-sparkles-web-renderer, #player-ads, .ytp-ad-module,
+  .video-ads, ytd-in-feed-ad-layout-renderer, ytd-banner-promo-renderer,
+  .ytd-watch-flexy #below #related ytd-display-ad-renderer,
+  [id^="ad-"], [class*="ad-slot"], [class*="adsbygoogle"],
+  ins.adsbygoogle, div[id^="google_ads"], iframe[id^="aswift"],
+  .adsbox, .ad-banner, .ad-container, .advertisement,
+  [data-google-query-id]:not(video), ytd-merch-shelf-renderer
+  { display: none !important; visibility: hidden !important; height: 0 !important; }
+  .ytp-ad-overlay-container, .ytp-ad-text-overlay { display: none !important; }
+`
+
+const YT_AD_SKIP_JS = `(() => {
+  if (window.__tdAdSkip) return;
+  window.__tdAdSkip = true;
+  const skipSelectors = '.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-ad-overlay-close-button, .ytp-ad-text-overlay-close-button, .ytp-ad-image-overlay-close-button';
+  const clickSkips = () => {
+    try {
+      document.querySelectorAll(skipSelectors).forEach(el => { try { el.click(); } catch(e){} });
+    } catch(e) {}
+  };
+  setInterval(() => {
+    try {
+      clickSkips();
+      const player = document.getElementById('movie_player');
+      if (player && player.classList.contains('ad-showing')) {
+        const v = document.querySelector('video.html5-main-video') || document.querySelector('video');
+        if (v && isFinite(v.duration) && v.duration > 1 && v.currentTime < v.duration - 0.3) {
+          v.currentTime = v.duration - 0.2;
+        }
+      }
+    } catch(e) {}
+  }, 400);
+  try {
+    new MutationObserver(clickSkips).observe(document.documentElement, { childList: true, subtree: true });
+  } catch(e) {}
+})()`
+
+const FINGERPRINT_JS = `(() => {
+  try {
+    Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
+    Object.defineProperty(navigator, 'languages', { get: () => ['pt-BR', 'pt', 'en-US', 'en'] });
+    Object.defineProperty(navigator, 'plugins', { get: () => [1, 2, 3, 4, 5] });
+    Object.defineProperty(navigator, 'platform', { get: () => 'Win32' });
+    if (!window.chrome) window.chrome = { runtime: {}, app: {}, csi: function(){}, loadTimes: function(){} };
+    const origQuery = navigator.permissions && navigator.permissions.query;
+    if (origQuery) {
+      navigator.permissions.query = (p) => p && p.name === 'notifications'
+        ? Promise.resolve({ state: Notification.permission })
+        : origQuery(p);
+    }
+  } catch(e) {}
+})()`
 
 export function YouTube() {
   const wvRef = useRef<WebviewTag | null>(null)
@@ -85,11 +143,23 @@ export function YouTube() {
       } catch {}
     }
     const onNav = (e: any) => { if (e.url) setUrl(e.url) }
+    // Adblock cosmético + fingerprint (igual renderer.js legado)
+    const inject = () => {
+      try { wv.executeJavaScript(FINGERPRINT_JS) } catch {}
+      try { wv.insertCSS?.(COSMETIC_AD_CSS) } catch {}
+      try { wv.executeJavaScript(YT_AD_SKIP_JS) } catch {}
+    }
+    wv.addEventListener('dom-ready', inject)
+    wv.addEventListener('did-navigate', inject)
+    wv.addEventListener('did-navigate-in-page', inject)
     wv.addEventListener('did-start-loading', onStart)
     wv.addEventListener('did-stop-loading', onStop)
     wv.addEventListener('did-navigate', onNav)
     wv.addEventListener('did-navigate-in-page', onNav)
     return () => {
+      wv.removeEventListener('dom-ready', inject)
+      wv.removeEventListener('did-navigate', inject)
+      wv.removeEventListener('did-navigate-in-page', inject)
       wv.removeEventListener('did-start-loading', onStart)
       wv.removeEventListener('did-stop-loading', onStop)
       wv.removeEventListener('did-navigate', onNav)
@@ -277,7 +347,7 @@ export function YouTube() {
                     <option value="2M">2 MB/s</option>
                     <option value="5M">5 MB/s</option>
                     <option value="10M">10 MB/s</option>
-                    <option value="ilimitado">Ilimitado</option>
+                    <option value="unlimited">Ilimitado</option>
                   </select>
                 </label>
               </div>

@@ -32,4 +32,5 @@ export interface NowPlaying {
   cover: string
   coverHQ: string
   videoId?: string
+  playing?: boolean
 }

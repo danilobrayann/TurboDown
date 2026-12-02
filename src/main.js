@@ -2397,7 +2397,8 @@ function createDownloadPlan(request, { noCookies = false, cookiesFile = null } =
   // Opções avançadas de download (velocidade, proxy, cookies)
   // Limite de velocidade: 'unlimited' desativa; valor explícito tem prioridade sobre o global
   let speedLimit = store.get('speedLimit');
-  if (request.speedLimit === 'unlimited') {
+  if (speedLimit === 'ilimitado') speedLimit = null; // legado usa label PT-BR
+  if (request.speedLimit === 'unlimited' || request.speedLimit === 'ilimitado') {
     speedLimit = null;
   } else if (request.speedLimit) {
     speedLimit = request.speedLimit;

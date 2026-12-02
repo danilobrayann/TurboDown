@@ -80,6 +80,44 @@ const META_JS = `(() => {
   };
 })()`
 
+// ── Discord Rich Presence (port de pollDiscordMusicState do renderer.js) ────
+const DISCORD_YT_JS = `(() => {
+  const v = ${VIDEO_JS};
+  if (!v) return { playing: false };
+  const isWatch = location.pathname === '/watch' || location.pathname.startsWith('/shorts/');
+  const titleEl = document.querySelector('h1.ytd-watch-metadata h1 yt-formatted-string, #title h1 yt-formatted-string, h1 yt-formatted-string');
+  const channelEl = document.querySelector('#channel-name a, ytd-channel-name a, .ytd-channel-name a');
+  let title = titleEl ? titleEl.innerText.trim() : '';
+  if (!title) title = (document.title || '').replace(/ - YouTube$/, '').trim();
+  if (!title || !isWatch) return { playing: false };
+  const videoId = new URLSearchParams(location.search).get('v')
+    || (location.pathname.match(/\\/(?:shorts|live)\\/([\\w-]{11})/) || [])[1] || '';
+  return {
+    playing: !v.paused && !v.ended && v.readyState > 1,
+    title,
+    artist: channelEl ? channelEl.innerText.trim() : 'YouTube',
+    label: 'Vendo',
+    image: videoId ? 'https://i.ytimg.com/vi/' + videoId + '/hqdefault.jpg' : null,
+    position: v.currentTime || 0,
+    duration: isFinite(v.duration) ? v.duration : 0
+  };
+})()`
+const DISCORD_GENERIC_JS = `(() => {
+  const media = document.querySelector('video, audio');
+  if (!media) return { playing: false };
+  const playing = !media.paused && !media.ended && media.readyState > 1;
+  if (!playing) return { playing: false };
+  const title = (document.title || '').trim();
+  return {
+    playing: true,
+    title: title || location.hostname,
+    artist: location.hostname,
+    label: 'Reproduzindo',
+    position: media.currentTime || 0,
+    duration: isFinite(media.duration) ? media.duration : 0
+  };
+})()`
+
 const FP_THEMES = ['fp-theme-0', 'fp-theme-1', 'fp-theme-2', 'fp-theme-3', 'fp-theme-4', 'fp-theme-5', 'fp-theme-t']
 
 const fmt = (s: number) => {
@@ -120,6 +158,7 @@ export function PlayerBar({ onOpenYouTube }: { onOpenYouTube: () => void }) {
   const [lyrics, setLyrics] = useState('')
   const [shuffleOn, setShuffleOn] = useState(false)
   const [repeatOn, setRepeatOn] = useState(false)
+  const pausedRef = useRef(true)
   const barRef = useRef<HTMLDivElement>(null)
   const colorInputRef = useRef<HTMLInputElement>(null)
   const volRef = useRef<HTMLInputElement>(null)
@@ -143,12 +182,13 @@ export function PlayerBar({ onOpenYouTube }: { onOpenYouTube: () => void }) {
       const st = await exec(STATE_JS)
       if (!st) {
         setVisible(false); setMinimized(false)
-        window.dispatchEvent(new CustomEvent('td-nowplaying', { detail: { title: '', artist: '', cover: '', coverHQ: '' } }))
+        window.dispatchEvent(new CustomEvent('td-nowplaying', { detail: { title: '', artist: '', cover: '', coverHQ: '', playing: false } }))
         return
       }
       setVisible(true)
       setPlaying(!st.paused)
       setPaused(st.paused)
+      pausedRef.current = st.paused
       setCur(st.t); setDur(st.d)
       // SponsorBlock skip
       const s = sb.current
@@ -194,11 +234,25 @@ export function PlayerBar({ onOpenYouTube }: { onOpenYouTube: () => void }) {
         detail: {
           title: meta?.title || '', artist: meta?.artist || '',
           cover: meta?.cover || '', coverHQ: meta?.coverHQ || '', videoId: meta?.videoId || '',
+          playing: meta ? !pausedRef.current : false,
         },
       }))
     }
     poll()
     const id = setInterval(poll, 5000)
+    return () => clearInterval(id)
+  }, [exec])
+
+  // ── Discord Rich Presence: reporta o que tá tocando a cada 15s ────────────
+  useEffect(() => {
+    const poll = async () => {
+      const yt = await exec(DISCORD_YT_JS)
+      if (yt?.playing) { api.setDiscordMusicState?.(yt); return }
+      const g = await exec(DISCORD_GENERIC_JS)
+      api.setDiscordMusicState?.(g?.playing ? g : { playing: false })
+    }
+    poll()
+    const id = setInterval(poll, 15000)
     return () => clearInterval(id)
   }, [exec])
 

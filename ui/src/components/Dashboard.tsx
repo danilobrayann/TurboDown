@@ -11,9 +11,10 @@ import {
   FolderOpen,
   Clock3,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useClock, useClockGradient } from '@/hooks/useClock'
 import { useActiveDownloads, useCloudStats, useNowPlaying, useUploadProgress } from '@/hooks/useDashboard'
+import { dominantColor } from '@/lib/dominantColor'
 import type { NowPlaying } from '@/lib/api'
 
 // Capa do YouTube com cadeia de fallback: maxres → hq → vi/{id}/hqdefault
@@ -64,6 +65,26 @@ export function Dashboard({ onNavigate }: Props) {
   const upload = useUploadProgress()
   const track = useNowPlaying()
 
+  // ── Capa do álbum como fundo do dashboard (port do legado) ──────────────
+  const coverOn = !!(track?.cover && track.playing !== false && (track.title || track.artist))
+  const bgCover = track?.cover || ''
+  const [glow, setGlow] = useState<{ r: number; g: number; b: number } | null>(null)
+  const glowFor = useRef('')
+  useEffect(() => {
+    if (!coverOn || !bgCover || glowFor.current === bgCover) return
+    glowFor.current = bgCover
+    dominantColor(bgCover).then((c) => {
+      setGlow(c)
+      if (c) {
+        document.documentElement.style.setProperty(
+          '--dash-glow', `rgba(${c.r},${c.g},${c.b},.35)`)
+      }
+    })
+  }, [coverOn, bgCover])
+  useEffect(() => () => {
+    document.documentElement.style.removeProperty('--dash-glow')
+  }, [])
+
   const stats = [
     { label: 'Downloads ativos', value: String(activeDownloads), icon: Zap, tint: 'text-amber-400' },
     { label: 'Na nuvem', value: cloud.size, icon: Cloud, tint: 'text-sky-400' },
@@ -72,9 +93,21 @@ export function Dashboard({ onNavigate }: Props) {
   ]
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* Hero — relógio com gradiente por horário */}
-      <section className="glass-sheen glass relative overflow-hidden rounded-3xl px-8 py-10 text-center">
+    <div className={`relative flex flex-col gap-5 ${coverOn ? 'dash-cover-on' : ''}`}>
+      {/* Capa do álbum como fundo (estilo legado) */}
+      {coverOn && (
+        <div
+          className="dash-cover-bg on"
+          style={{ backgroundImage: `url(${bgCover})` }}
+        />
+      )}
+      {/* Hero — relógio com gradiente por horário (+ cor dominante da capa) */}
+      <section
+        className="glass-sheen glass relative overflow-hidden rounded-3xl px-8 py-10 text-center"
+        style={glow && coverOn ? {
+          background: `linear-gradient(135deg, rgba(${glow.r},${glow.g},${glow.b},.30), rgba(${glow.b},${glow.r},${glow.g},.20), rgba(${glow.g},${glow.b},${glow.r},.16))`,
+        } : undefined}
+      >
         <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-brand-a/15 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-28 -right-20 h-72 w-72 rounded-full bg-brand-b/10 blur-3xl" />
         <div className="relative">
@@ -95,7 +128,7 @@ export function Dashboard({ onNavigate }: Props) {
       </section>
 
       {/* Stats */}
-      <section className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <section className="relative grid grid-cols-2 gap-4 xl:grid-cols-4">
         {stats.map(({ label, value, icon: Icon, tint }) => (
           <div key={label} className="glass glass-sheen flex items-center gap-4 rounded-2xl p-4">
             <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/[0.05]">
@@ -113,7 +146,7 @@ export function Dashboard({ onNavigate }: Props) {
       {track && (track.title || track.artist) && (
         <button
           onClick={() => onNavigate('home')}
-          className="glass group flex w-full items-center gap-4 rounded-2xl p-4 text-left transition hover:bg-white/[0.06]"
+          className="glass group relative flex w-full items-center gap-4 rounded-2xl p-4 text-left transition hover:bg-white/[0.06]"
         >
           <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white/5">
             <TrackCover track={track} />
@@ -139,7 +172,7 @@ export function Dashboard({ onNavigate }: Props) {
       {upload.active && (
         <button
           onClick={() => onNavigate('nuvem')}
-          className="glass group flex w-full items-center gap-4 rounded-2xl p-4 text-left transition hover:bg-white/[0.06]"
+          className="glass group relative flex w-full items-center gap-4 rounded-2xl p-4 text-left transition hover:bg-white/[0.06]"
         >
           <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sky-500/15">
             <Upload size={20} className="text-sky-400" />
@@ -159,7 +192,7 @@ export function Dashboard({ onNavigate }: Props) {
       )}
 
       {/* Atalhos */}
-      <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
+      <section className="relative grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
         {SHORTCUTS.map(({ tab, label, sub, icon: Icon, tint }) => (
           <button
             key={tab}

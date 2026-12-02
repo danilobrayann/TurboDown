@@ -170,7 +170,7 @@ export default function App() {
 
         {/* ═══ Conteúdo ═══ */}
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden pr-1">
-          <div className={active === 'dashboard' ? 'flex min-h-0 flex-1 flex-col overflow-y-auto' : 'hidden'}>
+          <div className={active === 'dashboard' ? 'flex h-full min-h-0 flex-1 flex-col overflow-hidden' : 'hidden'}>
             <Dashboard onNavigate={setActive} />
           </div>
           <div className={active === 'downloads' ? 'flex min-h-0 flex-1 flex-col overflow-y-auto' : 'hidden'}>

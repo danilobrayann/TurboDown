@@ -124,7 +124,7 @@ export function Dashboard({ onNavigate }: Props) {
   ]
 
   return (
-    <div className={`relative flex flex-col gap-5 ${coverOn ? 'dash-cover-on' : ''}`}>
+    <div className={`relative flex h-full min-h-0 flex-col gap-3 ${coverOn ? 'dash-cover-on' : ''}`}>
       {/* Capa do álbum como fundo (estilo legado) */}
       {coverOn && (
         <div
@@ -134,14 +134,14 @@ export function Dashboard({ onNavigate }: Props) {
       )}
       {/* Hero — relógio com gradiente por horário (+ cor dominante da capa) */}
       <section
-        className="glass-sheen glass relative overflow-hidden rounded-3xl px-8 py-10 text-center"
+        className="glass-sheen glass relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl px-8 py-6 text-center"
         style={glow && coverOn ? {
           background: `linear-gradient(135deg, rgba(${glow.r},${glow.g},${glow.b},.30), rgba(${glow.b},${glow.r},${glow.g},.20), rgba(${glow.g},${glow.b},${glow.r},.16))`,
         } : undefined}
       >
         <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-brand-a/15 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-28 -right-20 h-72 w-72 rounded-full bg-brand-b/10 blur-3xl" />
-        <div className="relative flex flex-col items-center">
+        <div className="relative flex h-full min-h-0 flex-1 flex-col items-center justify-center">
           {/* Arte do álbum em alta resolução */}
           {coverOn && artUrl && (
             <div className="dash-art-wrap mb-5">
@@ -177,15 +177,15 @@ export function Dashboard({ onNavigate }: Props) {
       </section>
 
       {/* Stats */}
-      <section className="relative grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <section className="relative grid grid-cols-2 gap-3 xl:grid-cols-4">
         {stats.map(({ label, value, icon: Icon, tint }) => (
-          <div key={label} className="glass glass-sheen flex items-center gap-4 rounded-2xl p-4">
-            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/[0.05]">
-              <Icon size={20} className={tint} />
+          <div key={label} className="glass glass-sheen flex items-center gap-3 rounded-2xl p-3">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/[0.05]">
+              <Icon size={17} className={tint} />
             </div>
             <div className="min-w-0">
-              <p className="truncate text-xl font-bold leading-tight">{value}</p>
-              <p className="text-xs text-muted-foreground">{label}</p>
+              <p className="truncate text-base font-bold leading-tight">{value}</p>
+              <p className="truncate text-[11px] text-muted-foreground">{label}</p>
             </div>
           </div>
         ))}
@@ -195,9 +195,9 @@ export function Dashboard({ onNavigate }: Props) {
       {track && (track.title || track.artist) && (
         <button
           onClick={() => onNavigate('home')}
-          className="glass group relative flex w-full items-center gap-4 rounded-2xl p-4 text-left transition hover:bg-white/[0.06]"
+          className="glass group relative flex w-full items-center gap-3 rounded-2xl p-3 text-left transition hover:bg-white/[0.06]"
         >
-          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white/5">
+          <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-white/5">
             <TrackCover track={track} />
             <div className="absolute inset-0 grid place-items-center bg-black/30 opacity-0 transition group-hover:opacity-100">
               <Play size={18} className="text-white" />
@@ -221,10 +221,10 @@ export function Dashboard({ onNavigate }: Props) {
       {upload.active && (
         <button
           onClick={() => onNavigate('nuvem')}
-          className="glass group relative flex w-full items-center gap-4 rounded-2xl p-4 text-left transition hover:bg-white/[0.06]"
+          className="glass group relative flex w-full items-center gap-3 rounded-2xl p-3 text-left transition hover:bg-white/[0.06]"
         >
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sky-500/15">
-            <Upload size={20} className="text-sky-400" />
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sky-500/15">
+            <Upload size={17} className="text-sky-400" />
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold">{upload.title}</p>
@@ -241,16 +241,16 @@ export function Dashboard({ onNavigate }: Props) {
       )}
 
       {/* Atalhos */}
-      <section className="relative grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
+      <section className="relative grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {SHORTCUTS.map(({ tab, label, sub, icon: Icon, tint }) => (
           <button
             key={tab}
             onClick={() => onNavigate(tab)}
-            className="glass glass-sheen group rounded-2xl p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/[0.07]"
+            className="glass glass-sheen group rounded-2xl p-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/[0.07]"
           >
-            <Icon size={22} className={`${tint} transition-transform duration-200 group-hover:scale-110`} />
-            <p className="mt-3 text-sm font-semibold">{label}</p>
-            <p className="text-xs text-muted-foreground">{sub}</p>
+            <Icon size={19} className={`${tint} transition-transform duration-200 group-hover:scale-110`} />
+            <p className="mt-2 text-[13px] font-semibold">{label}</p>
+            <p className="text-[11px] text-muted-foreground">{sub}</p>
           </button>
         ))}
       </section>

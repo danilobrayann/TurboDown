@@ -24,6 +24,7 @@ import { Wallpapers } from '@/components/Wallpapers'
 import { Gemini } from '@/components/Gemini'
 import { YouTube } from '@/components/YouTube'
 import { PlayerBar } from '@/components/PlayerBar'
+import { LiquifyDefs } from '@/components/fx/liquify'
 import { Nuvem } from '@/components/Nuvem'
 import { Google } from '@/components/Google'
 import { useTheme } from '@/hooks/useTheme'
@@ -84,6 +85,7 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col bg-background text-foreground">
+      <LiquifyDefs />
       {/* ═══ Topbar glass — arrastável pela janela sem frame ═══ */}
       <header className="glass-strong mx-3 mt-3 flex h-12 shrink-0 items-center gap-3 rounded-2xl px-4">
         <div className="drag-region flex h-full flex-1 items-center gap-3">

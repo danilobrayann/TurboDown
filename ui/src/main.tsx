@@ -1,10 +1,15 @@
-import { StrictMode } from 'react'
+import { StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import App from './App.tsx'
+import { getInterface, getInterfaceId } from './lib/interfaces'
+
+const iface = getInterface(getInterfaceId())
+const Component = iface.component
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Suspense fallback={null}>
+      <Component />
+    </Suspense>
   </StrictMode>,
 )

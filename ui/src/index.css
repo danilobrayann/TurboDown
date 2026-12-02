@@ -493,3 +493,10 @@ html.light .fp-bar .bg-white\/15 { background-color: rgb(255 255 255 / .15); }
 html.light .fp-bar .border-white\/10 { border-color: rgb(255 255 255 / .1); }
 html.light .fp-bar .border-white\/15 { border-color: rgb(255 255 255 / .15); }
 html.light .fp-bar .hover\:bg-white\/10:hover { background-color: rgb(255 255 255 / .1); }
+
+/* ═══ Efeitos FX (Magic UI / Animate UI / Liquefy) ═══ */
+.liquify { filter: url(#td-liquify); }
+.liquify-soft { filter: url(#td-liquify-soft); }
+@media (prefers-reduced-motion: reduce) {
+  .liquify, .liquify-soft { filter: none; }
+}

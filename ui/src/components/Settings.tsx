@@ -8,6 +8,7 @@ import {
 import { api } from '@/lib/api'
 import { useTheme } from '@/hooks/useTheme'
 import { PRESETS, presetName, type Theme } from '@/lib/theme'
+import { INTERFACES, getInterface, getInterfaceId, setInterfaceId } from '@/lib/interfaces'
 
 const GROUPS = [
   { id: 'aparencia', label: 'Aparência', icon: Palette },
@@ -638,28 +639,52 @@ function DiagnosticsGroup() {
   )
 }
 
-// ── Interface (volta pra UI clássica) ────────────────────────────────────────
+// ── Interface (variantes React + volta pra UI clássica) ──────────────────────
 function InterfaceGroup() {
+  const current = getInterfaceId()
   return (
     <Section title="🧪 Interface">
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        Você está usando a <strong>nova interface</strong> (beta). A interface clássica
-        continua disponível com todos os recursos — temas, nuvem e configurações são
-        compartilhados entre as duas.
+      <p className="text-xs font-medium text-muted-foreground">Versão React</p>
+      <div className="flex items-center gap-3">
+        <select
+          value={current}
+          onChange={(e) => {
+            if (e.target.value !== current && confirm('Trocar de interface? O app vai reiniciar.')) {
+              setInterfaceId(e.target.value)
+            }
+          }}
+          className="min-w-0 flex-1 cursor-pointer rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2.5 text-sm font-medium text-foreground outline-none transition hover:bg-white/[0.09] focus:border-brand-a/60"
+        >
+          {INTERFACES.map((i) => (
+            <option key={i.id} value={i.id} className="bg-[#1a1a2e] text-foreground">
+              {i.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <p className="-mt-1 text-[11px] text-muted-foreground/70">
+        {getInterface(current).description}
       </p>
-      <button
-        onClick={() => {
-          if (confirm('Voltar para a interface clássica? O app vai reiniciar.')) {
-            api.setUiMode?.('legacy')
-          }
-        }}
-        className="flex h-10 items-center justify-center gap-2 rounded-xl bg-white/[0.06] text-sm font-semibold transition hover:bg-white/10"
-      >
-        ← Voltar para a interface clássica
-      </button>
-      <p className="text-[11px] text-muted-foreground/70">
-        Dica: na interface clássica, em Configurações → Interface, você pode voltar pra cá quando quiser.
-      </p>
+
+      <div className="mt-3 border-t border-white/[0.07] pt-4">
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          A <strong>interface clássica</strong> continua disponível com todos os recursos —
+          temas, nuvem e configurações são compartilhados entre as duas.
+        </p>
+        <button
+          onClick={() => {
+            if (confirm('Voltar para a interface clássica? O app vai reiniciar.')) {
+              api.setUiMode?.('legacy')
+            }
+          }}
+          className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-white/[0.06] text-sm font-semibold transition hover:bg-white/10"
+        >
+          ← Voltar para a interface clássica
+        </button>
+        <p className="mt-2 text-[11px] text-muted-foreground/70">
+          Dica: na interface clássica, em Configurações → Interface, você pode voltar pra cá quando quiser.
+        </p>
+      </div>
     </Section>
   )
 }

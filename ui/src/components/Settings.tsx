@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useTheme } from '@/hooks/useTheme'
-import { PRESETS, type Theme } from '@/lib/theme'
+import { PRESETS, presetName, type Theme } from '@/lib/theme'
 
 const GROUPS = [
   { id: 'aparencia', label: 'Aparência', icon: Palette },
@@ -89,26 +89,39 @@ function AppearanceGroup({ theme, apply }: { theme: Theme; apply: (t: Partial<Th
 
   return (
     <>
-      {/* Presets */}
-      <Section title="🎨 Temas">
-        <div className="grid grid-cols-4 gap-3 sm:grid-cols-7">
-          {Object.entries(PRESETS).map(([id, p]) => {
-            const active = theme.preset === id
-            const bg = p.gradientEnabled
-              ? `linear-gradient(${p.gradientAngle}deg, ${p.gradientColor1}, ${p.gradientColor2})`
-              : p.bgColor
-            return (
-              <button
-                key={id}
-                onClick={() => apply({ ...p, backgroundImage: theme.backgroundImage })}
-                className={`group flex flex-col items-center gap-1.5 rounded-xl p-1.5 transition ${active ? 'ring-2 ring-brand-a' : 'hover:bg-white/5'}`}
-              >
-                <div className="h-10 w-full rounded-lg border border-white/10" style={{ background: bg }} />
-                <span className={`text-[10px] font-medium capitalize ${active ? 'text-brand-a' : 'text-muted-foreground'}`}>{id}</span>
-              </button>
-            )
-          })}
+      {/* Seletor de temas */}
+      <Section title="🎨 Tema">
+        <div className="flex items-center gap-3">
+          {/* Preview do tema atual */}
+          <div
+            className="h-11 w-16 shrink-0 rounded-xl border border-white/10"
+            style={{
+              background: PRESETS[theme.preset]?.gradientEnabled
+                ? `linear-gradient(${PRESETS[theme.preset].gradientAngle}deg, ${PRESETS[theme.preset].gradientColor1}, ${PRESETS[theme.preset].gradientColor2})`
+                : PRESETS[theme.preset]?.bgColor || theme.bgColor,
+            }}
+          />
+          <select
+            value={PRESETS[theme.preset] ? theme.preset : ''}
+            onChange={(e) => {
+              const p = PRESETS[e.target.value]
+              if (p) apply({ ...p, backgroundImage: theme.backgroundImage })
+            }}
+            className="min-w-0 flex-1 cursor-pointer rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2.5 text-sm font-medium text-foreground outline-none transition hover:bg-white/[0.09] focus:border-brand-a/60"
+          >
+            {!PRESETS[theme.preset] && <option value="">Personalizado</option>}
+            {Object.entries(PRESETS).map(([id, p]) => (
+              <option key={id} value={id} className="bg-[#1a1a2e] text-foreground">
+                {p.name || presetName(id)}
+              </option>
+            ))}
+          </select>
         </div>
+        <p className="text-[11px] text-muted-foreground/70">
+          {PRESETS[theme.preset]
+            ? `Tema atual: ${PRESETS[theme.preset].name || presetName(theme.preset)}`
+            : 'Tema personalizado — ajuste as cores abaixo.'}
+        </p>
       </Section>
 
       {/* Cores */}

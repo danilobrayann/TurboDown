@@ -24,13 +24,29 @@ const REPEAT_JS = `document.querySelector('ytmusic-player-bar .repeat-button, yt
 const META_JS = `(() => {
   const v = document.querySelector('video.html5-main-video') || document.querySelector('video');
   if (!v) return null;
-  // videoId: ?v=, /shorts/, /live/, /embed/ ou youtu.be
+  // videoId: ?v=, /shorts/, /live/, /embed/, youtu.be, canonical ou ytInitialPlayerResponse
   let videoId = new URLSearchParams(location.search).get('v') || '';
   if (!videoId) {
     const m = location.pathname.match(/\\/(?:shorts|live|embed|v)\\/([A-Za-z0-9_-]{11})/);
     if (m) videoId = m[1];
   }
   if (!videoId && location.hostname === 'youtu.be') videoId = location.pathname.slice(1, 12);
+  if (!videoId) {
+    const c = document.querySelector('link[rel="canonical"]');
+    const cm = c && (c.getAttribute('href') || '').match(/[?&]v=([A-Za-z0-9_-]{11})/);
+    if (cm) videoId = cm[1];
+  }
+  if (!videoId) {
+    try {
+      const pr = window.ytInitialPlayerResponse;
+      videoId = (pr && pr.videoDetails && pr.videoDetails.videoId) || '';
+    } catch (e) {}
+  }
+  let ytThumbs = [];
+  try {
+    const pr = window.ytInitialPlayerResponse;
+    ytThumbs = (pr && pr.videoDetails && pr.videoDetails.thumbnail && pr.videoDetails.thumbnail.thumbnails) || [];
+  } catch (e) {}
   let title = '', artist = '';
   if (location.pathname.startsWith('/watch')) {
     const titleEl = document.querySelector('h1 yt-formatted-string, #title h1 yt-formatted-string, h1');
@@ -45,9 +61,10 @@ const META_JS = `(() => {
   const titleEl2 = bar ? bar.querySelector('.title') : null;
   const subEl = bar ? bar.querySelector('.subtitle') : null;
   const sub = subEl ? subEl.textContent.trim() : '';
-  // Fallbacks de imagem: player-bar do YT Music > og:image > poster do vídeo
+  // Fallbacks de imagem: thumbs do ytInitialPlayerResponse > player-bar > og:image > poster
   let cover = '';
-  if (videoId) cover = 'https://i.ytimg.com/vi/' + videoId + '/hqdefault.jpg';
+  if (ytThumbs.length) cover = ytThumbs[ytThumbs.length - 1].url || '';
+  if (!cover && videoId) cover = 'https://i.ytimg.com/vi/' + videoId + '/hqdefault.jpg';
   if (!cover && img) cover = img.src || img.getAttribute('src') || '';
   if (!cover) {
     const og = document.querySelector('meta[property="og:image"]');

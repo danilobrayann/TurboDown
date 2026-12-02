@@ -12,7 +12,22 @@ export interface Theme {
   transparencyEnabled: boolean
   backgroundImage: string | null
   preset: string
+  name?: string // nome de exibição do tema
   textColor?: string // '' = automático (segue o tema)
+}
+
+export const PRESET_NAMES: Record<string, string> = {
+  dark: 'Padrão TurboDown',
+  amoled: 'AMOLED',
+  midnight: 'Meia-Noite',
+  ocean: 'Oceano',
+  forest: 'Floresta',
+  sunset: 'Pôr do Sol',
+  light: 'Claro',
+}
+
+export function presetName(id: string): string {
+  return PRESET_NAMES[id] || id
 }
 
 export const PRESETS: Record<string, Theme> = {
@@ -20,43 +35,43 @@ export const PRESETS: Record<string, Theme> = {
     accentColor: '#ff4444', bgColor: '#0f0f1a', gradientEnabled: true,
     gradientAngle: 135, gradientColor1: '#0f0f1a', gradientColor2: '#1a1a2e',
     glassBlur: 12, glassOpacity: 15, transparencyEnabled: true,
-    backgroundImage: null, preset: 'dark',
+    backgroundImage: null, preset: 'dark', name: 'Padrão TurboDown',
   },
   amoled: {
     accentColor: '#ff4444', bgColor: '#000000', gradientEnabled: false,
     gradientAngle: 135, gradientColor1: '#000000', gradientColor2: '#0a0a0a',
     glassBlur: 10, glassOpacity: 10, transparencyEnabled: true,
-    backgroundImage: null, preset: 'amoled',
+    backgroundImage: null, preset: 'amoled', name: 'AMOLED',
   },
   midnight: {
     accentColor: '#a855f7', bgColor: '#0d0d2b', gradientEnabled: true,
     gradientAngle: 135, gradientColor1: '#0d0d2b', gradientColor2: '#1a0533',
     glassBlur: 14, glassOpacity: 12, transparencyEnabled: true,
-    backgroundImage: null, preset: 'midnight',
+    backgroundImage: null, preset: 'midnight', name: 'Meia-Noite',
   },
   ocean: {
     accentColor: '#00b4d8', bgColor: '#0a192f', gradientEnabled: true,
     gradientAngle: 160, gradientColor1: '#0a192f', gradientColor2: '#112240',
     glassBlur: 12, glassOpacity: 15, transparencyEnabled: true,
-    backgroundImage: null, preset: 'ocean',
+    backgroundImage: null, preset: 'ocean', name: 'Oceano',
   },
   forest: {
     accentColor: '#10b981', bgColor: '#0a1628', gradientEnabled: true,
     gradientAngle: 150, gradientColor1: '#0a1628', gradientColor2: '#0d2137',
     glassBlur: 12, glassOpacity: 15, transparencyEnabled: true,
-    backgroundImage: null, preset: 'forest',
+    backgroundImage: null, preset: 'forest', name: 'Floresta',
   },
   sunset: {
     accentColor: '#f97316', bgColor: '#1a0a0f', gradientEnabled: true,
     gradientAngle: 120, gradientColor1: '#1a0a0f', gradientColor2: '#2d1b1b',
     glassBlur: 12, glassOpacity: 15, transparencyEnabled: true,
-    backgroundImage: null, preset: 'sunset',
+    backgroundImage: null, preset: 'sunset', name: 'Pôr do Sol',
   },
   light: {
     accentColor: '#e63946', bgColor: '#f0f0f5', gradientEnabled: true,
     gradientAngle: 135, gradientColor1: '#f0f0f5', gradientColor2: '#e8e8f0',
     glassBlur: 10, glassOpacity: 40, transparencyEnabled: false,
-    backgroundImage: null, preset: 'light',
+    backgroundImage: null, preset: 'light', name: 'Claro',
   },
 }
 
@@ -131,18 +146,24 @@ export function applyTheme(theme: Theme) {
     root.style.setProperty('--text-secondary', 'rgba(26,26,46,0.75)')
     root.style.setProperty('--text-muted', 'rgba(26,26,46,0.45)')
     root.style.setProperty('--glass-border', 'rgba(26,26,46,0.12)')
-    root.style.setProperty('--td-glass-bg', 'rgba(255,255,255,0.55)')
-    root.style.setProperty('--td-glass-bg-strong', 'rgba(255,255,255,0.75)')
+    root.style.setProperty('--td-glass-bg', 'rgba(255,255,255,0.72)')
+    root.style.setProperty('--td-glass-bg-strong', 'rgba(255,255,255,0.88)')
     root.style.setProperty('--scrollbar-thumb', 'rgba(26,26,46,0.2)')
   } else {
     root.style.setProperty('--text-primary', '#ffffff')
     root.style.setProperty('--text-secondary', 'rgba(255,255,255,0.65)')
     root.style.setProperty('--text-muted', 'rgba(255,255,255,0.35)')
     root.style.setProperty('--glass-border', 'rgba(255,255,255,0.1)')
-    root.style.setProperty('--td-glass-bg', `rgba(255,255,255,${(opacity / 100 * 0.5).toFixed(2)})`)
-    root.style.setProperty('--td-glass-bg-strong', `rgba(20,20,35,${Math.min(0.85, opacity / 100 + 0.35).toFixed(2)})`)
+    // Pisos de opacidade — painéis nunca ficam transparentes demais ("vidro líquido")
+    const glassA = Math.max(0.14, (opacity / 100) * 0.5)
+    const strongA = Math.min(0.94, Math.max(0.78, opacity / 100 + 0.5))
+    root.style.setProperty('--td-glass-bg', `rgba(255,255,255,${glassA.toFixed(2)})`)
+    root.style.setProperty('--td-glass-bg-strong', `rgba(22,22,38,${strongA.toFixed(2)})`)
     root.style.setProperty('--scrollbar-thumb', 'rgba(255,255,255,0.15)')
   }
+
+  // Alias pro CSS legado (.tg-*) que usa --glass-bg
+  root.style.setProperty('--glass-bg', 'var(--td-glass-bg)')
 
   // Cor do texto customizada (opcional) — deriva secundária/secundária da cor
   if (theme.textColor) {

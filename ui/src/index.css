@@ -503,7 +503,7 @@ html.light .fp-bar .hover\:bg-white\/10:hover { background-color: rgb(255 255 25
 
 /* ═══ Capa do álbum como fundo do dashboard (port do legado) ═══ */
 .dash-cover-bg {
-  position: absolute; inset: -32px;
+  position: absolute; inset: 0;
   background-size: cover; background-position: center;
   filter: brightness(.6) saturate(1.15);
   opacity: 0; transform: scale(1.12);

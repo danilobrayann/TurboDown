@@ -55,6 +55,7 @@ const META_JS = `(() => {
   }
   if (!cover) cover = poster;
   return {
+    videoId,
     cover,
     coverHQ: videoId ? 'https://i.ytimg.com/vi/' + videoId + '/maxresdefault.jpg' : cover,
     title: title || (titleEl2 ? titleEl2.textContent.trim() : ''),
@@ -173,7 +174,10 @@ export function PlayerBar({ onOpenYouTube }: { onOpenYouTube: () => void }) {
       }
       if (meta?.cover) setCover(meta.coverHQ || meta.cover)
       window.dispatchEvent(new CustomEvent('td-nowplaying', {
-        detail: { title: meta?.title || '', artist: meta?.artist || '', cover: meta?.cover || '', coverHQ: meta?.coverHQ || '' },
+        detail: {
+          title: meta?.title || '', artist: meta?.artist || '',
+          cover: meta?.cover || '', coverHQ: meta?.coverHQ || '', videoId: meta?.videoId || '',
+        },
       }))
     }
     poll()

@@ -146,10 +146,26 @@ export function applyTheme(theme: Theme) {
 
   // Cor do texto customizada (opcional) — deriva secundária/secundária da cor
   if (theme.textColor) {
-    root.style.setProperty('--foreground', theme.textColor)
-    root.style.setProperty('--text-primary', theme.textColor)
-    root.style.setProperty('--text-secondary', hexToRgba(theme.textColor, 0.7))
-    root.style.setProperty('--text-muted', hexToRgba(theme.textColor, 0.45))
+    const c = theme.textColor
+    root.style.setProperty('--foreground', c)
+    root.style.setProperty('--text-primary', c)
+    root.style.setProperty('--text-secondary', hexToRgba(c, 0.7))
+    root.style.setProperty('--text-muted', hexToRgba(c, 0.45))
+    // Tokens shadcn — cobre menu, cards, popovers e sidebar
+    root.style.setProperty('--card-foreground', c)
+    root.style.setProperty('--popover-foreground', c)
+    root.style.setProperty('--muted-foreground', hexToRgba(c, 0.65))
+    root.style.setProperty('--secondary-foreground', hexToRgba(c, 0.8))
+    root.style.setProperty('--accent-foreground', hexToRgba(c, 0.85))
+    root.style.setProperty('--sidebar-foreground', c)
+    root.style.setProperty('--sidebar-accent-foreground', hexToRgba(c, 0.8))
+  } else {
+    // Remove overrides pra voltar aos tokens do preset
+    for (const v of ['--foreground', '--text-primary', '--text-secondary', '--text-muted',
+      '--card-foreground', '--popover-foreground', '--muted-foreground', '--secondary-foreground',
+      '--accent-foreground', '--sidebar-foreground', '--sidebar-accent-foreground']) {
+      root.style.removeProperty(v)
+    }
   }
 
   // Modo transparente

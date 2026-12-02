@@ -11,8 +11,38 @@ import {
   FolderOpen,
   Clock3,
 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useClock, useClockGradient } from '@/hooks/useClock'
 import { useActiveDownloads, useCloudStats, useNowPlaying, useUploadProgress } from '@/hooks/useDashboard'
+import type { NowPlaying } from '@/lib/api'
+
+// Capa do YouTube com cadeia de fallback: maxres → hq → vi/{id}/hqdefault
+function TrackCover({ track }: { track: NowPlaying }) {
+  const candidates = [
+    track.coverHQ,
+    track.cover,
+    track.videoId ? `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg` : '',
+    track.videoId ? `https://i.ytimg.com/vi/${track.videoId}/mqdefault.jpg` : '',
+  ].filter((u, i, a) => u && a.indexOf(u) === i)
+  const [idx, setIdx] = useState(0)
+  useEffect(() => setIdx(0), [track.videoId, track.cover, track.coverHQ])
+  const src = candidates[Math.min(idx, candidates.length - 1)]
+  if (!src) {
+    return (
+      <div className="grid h-full w-full place-items-center">
+        <Music size={20} className="text-brand-a" />
+      </div>
+    )
+  }
+  return (
+    <img
+      src={src}
+      alt=""
+      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+      onError={() => setIdx((i) => i + 1)}
+    />
+  )
+}
 
 interface Props {
   onNavigate: (tab: string) => void
@@ -86,22 +116,7 @@ export function Dashboard({ onNavigate }: Props) {
           className="glass group flex w-full items-center gap-4 rounded-2xl p-4 text-left transition hover:bg-white/[0.06]"
         >
           <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white/5">
-            {track.coverHQ || track.cover ? (
-              <img
-                src={track.coverHQ || track.cover}
-                alt=""
-                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
-                onError={(e) => {
-                  // maxresdefault 404 em vários vídeos — cai pro hqdefault
-                  const img = e.currentTarget
-                  if (track.cover && img.src !== track.cover) img.src = track.cover
-                }}
-              />
-            ) : (
-              <div className="grid h-full w-full place-items-center">
-                <Music size={20} className="text-brand-a" />
-              </div>
-            )}
+            <TrackCover track={track} />
             <div className="absolute inset-0 grid place-items-center bg-black/30 opacity-0 transition group-hover:opacity-100">
               <Play size={18} className="text-white" />
             </div>

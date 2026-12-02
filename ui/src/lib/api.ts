@@ -31,4 +31,5 @@ export interface NowPlaying {
   artist: string
   cover: string
   coverHQ: string
+  videoId?: string
 }

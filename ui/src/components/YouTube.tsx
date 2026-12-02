@@ -109,6 +109,8 @@ export function YouTube() {
   const [dlSponsor, setDlSponsor] = useState(true)
   const [dlMp3, setDlMp3] = useState('320k')
   const [dlSpeed, setDlSpeed] = useState('')
+  const [dlPlaylist, setDlPlaylist] = useState<{ title?: string; count?: number | null } | null>(null)
+  const [dlScope, setDlScope] = useState<'video' | 'playlist'>('video')
 
   // ── Navegação ─────────────────────────────────────────────────────────────
   const loadUrl = useCallback((u: string) => {
@@ -186,12 +188,28 @@ export function YouTube() {
   const effFormat = dlFormat === 'default-audio' ? prefs.audioFormat : dlFormat === 'default-video' ? prefs.videoFormat : dlFormat
   const isAudioFmt = ['mp3', 'm4a', 'opus'].includes(effFormat)
 
+  const openDlModal = async () => {
+    setDlUrl(url)
+    setDlPlaylist(null)
+    setDlScope('video')
+    setDlOpen(true)
+    const u = url
+    if (u.includes('list=') || u.includes('/playlist')) {
+      try {
+        const info = await api.inspectPlaylist?.(u)
+        if (info) setDlPlaylist({ title: info.title, count: info.count ?? null })
+      } catch {}
+    }
+  }
+
   const startQuickDownload = async () => {
     const u = dlUrl.trim() || url
     if (!u) return
     await downloadEngine.startDownload(u, dlFormat, {
       subs: dlSubs, thumbnail: dlThumb, sponsorblock: dlSponsor,
       mp3Quality: dlMp3, speedLimit: dlSpeed || undefined,
+      downloadPlaylist: dlScope === 'playlist',
+      playlistTitle: dlPlaylist?.title,
     })
     setDlOpen(false)
   }
@@ -254,7 +272,7 @@ export function YouTube() {
             className="flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-brand-a to-brand-b px-3 text-xs font-semibold text-white transition hover:opacity-90"
           ><Play size={13} /> Assistir</button>
           <button
-            onClick={() => { setDlUrl(url); setDlOpen(true) }}
+            onClick={openDlModal}
             className="flex h-8 items-center gap-1.5 rounded-lg bg-white/[0.07] px-3 text-xs font-medium transition hover:bg-white/10"
           ><Download size={13} /> Baixar</button>
           <button className={navBtn} title="Login Google" onClick={googleLogin}><User size={15} /></button>
@@ -292,6 +310,29 @@ export function YouTube() {
               <button onClick={() => setDlOpen(false)} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-white/10"><X size={15} /></button>
             </div>
             <p className="mt-3 truncate rounded-xl bg-white/[0.05] px-3 py-2 font-mono text-[11px] text-muted-foreground" title={dlUrl}>{dlUrl || url}</p>
+
+            {/* Escopo: só este vídeo ou a playlist inteira */}
+            {((dlUrl || url).includes('list=') || (dlUrl || url).includes('/playlist')) && (
+              <div className="mt-3">
+                <p className="mb-1.5 text-xs font-medium text-muted-foreground">
+                  Escopo{dlPlaylist?.title ? ` — ${dlPlaylist.title}` : ''}
+                  {dlPlaylist?.count ? ` (${dlPlaylist.count} vídeos)` : ''}
+                </p>
+                <div className="grid grid-cols-2 gap-1 rounded-xl bg-white/[0.05] p-1">
+                  {([['video', 'Só este vídeo'], ['playlist', 'Playlist inteira']] as const).map(([v, label]) => (
+                    <button
+                      key={v}
+                      onClick={() => setDlScope(v)}
+                      className={`rounded-lg py-2 text-xs font-semibold transition ${
+                        dlScope === v ? 'bg-gradient-to-r from-brand-a to-brand-b text-white shadow' : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="mt-4 flex flex-col gap-3">
               <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">

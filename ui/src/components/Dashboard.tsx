@@ -17,6 +17,36 @@ import { useActiveDownloads, useCloudStats, useNowPlaying, useUploadProgress } f
 import { dominantColor } from '@/lib/dominantColor'
 import type { NowPlaying } from '@/lib/api'
 
+// Resolve a maior thumbnail disponível que realmente carrega:
+// maxres (1280px) → cover da página → hqdefault → sddefault
+function useBestCover(track: NowPlaying | null): string {
+  const [url, setUrl] = useState('')
+  const key = track ? `${track.videoId}|${track.cover}|${track.coverHQ}` : ''
+  useEffect(() => {
+    const candidates = [
+      track?.coverHQ,
+      track?.cover,
+      track?.videoId ? `https://i.ytimg.com/vi/${track.videoId}/maxresdefault.jpg` : '',
+      track?.videoId ? `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg` : '',
+      track?.videoId ? `https://i.ytimg.com/vi/${track.videoId}/sddefault.jpg` : '',
+    ].filter((u): u is string => !!u)
+    const uniq = candidates.filter((u, i) => candidates.indexOf(u) === i)
+    if (!uniq.length) { setUrl(''); return }
+    let alive = true, idx = 0
+    const next = () => {
+      if (!alive) return
+      if (idx >= uniq.length) { setUrl(''); return }
+      const img = document.createElement('img')
+      img.onload = () => { if (alive) setUrl(uniq[idx]) }
+      img.onerror = () => { idx++; next() }
+      img.src = uniq[idx]
+    }
+    next()
+    return () => { alive = false }
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  return url
+}
+
 // Capa do YouTube com cadeia de fallback: maxres → hq → vi/{id}/hqdefault
 function TrackCover({ track }: { track: NowPlaying }) {
   const candidates = [
@@ -67,7 +97,8 @@ export function Dashboard({ onNavigate }: Props) {
 
   // ── Capa do álbum como fundo do dashboard (port do legado) ──────────────
   const coverOn = !!(track?.cover && track.playing !== false && (track.title || track.artist))
-  const bgCover = track?.cover || ''
+  const artUrl = useBestCover(coverOn ? track : null)
+  const bgCover = artUrl || track?.cover || ''
   const [glow, setGlow] = useState<{ r: number; g: number; b: number } | null>(null)
   const glowFor = useRef('')
   useEffect(() => {
@@ -110,7 +141,25 @@ export function Dashboard({ onNavigate }: Props) {
       >
         <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-brand-a/15 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-28 -right-20 h-72 w-72 rounded-full bg-brand-b/10 blur-3xl" />
-        <div className="relative">
+        <div className="relative flex flex-col items-center">
+          {/* Arte do álbum em alta resolução */}
+          {coverOn && artUrl && (
+            <div className="dash-art-wrap mb-5">
+              <img src={artUrl} alt="" className="dash-art" draggable={false} />
+              <div className="mt-2 flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-foreground/60">
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                </span>
+                Tocando agora
+              </div>
+              {(track?.title || track?.artist) && (
+                <p className="mt-1 max-w-[300px] truncate text-sm font-semibold text-foreground/85">
+                  {track?.title}{track?.artist ? ` — ${track.artist}` : ''}
+                </p>
+              )}
+            </div>
+          )}
           <p className="text-sm font-medium text-muted-foreground">{clock.greeting}</p>
           <h1
             className="mt-2 text-7xl font-black tracking-tight"

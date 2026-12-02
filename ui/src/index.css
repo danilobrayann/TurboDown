@@ -525,3 +525,24 @@ html.light .fp-bar .hover\:bg-white\/10:hover { background-color: rgb(255 255 25
   -webkit-backdrop-filter: blur(16px) saturate(140%);
 }
 .dash-cover-on .glass-sheen { background: color-mix(in oklab, var(--foreground) 12%, transparent); }
+
+/* ═══ Arte do álbum no hero do dashboard ═══ */
+.dash-art-wrap { display: flex; flex-direction: column; align-items: center; }
+.dash-art {
+  width: clamp(140px, 22vw, 220px);
+  height: clamp(140px, 22vw, 220px);
+  object-fit: cover;
+  border-radius: 28px;
+  box-shadow:
+    0 24px 60px -12px rgba(0, 0, 0, .55),
+    0 0 0 1px rgba(255, 255, 255, .12),
+    0 0 80px -20px var(--dash-glow, rgba(139, 92, 246, .35));
+  animation: dash-art-float 5s ease-in-out infinite;
+}
+@keyframes dash-art-float {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50%      { transform: translateY(-8px) scale(1.015); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dash-art { animation: none; }
+}

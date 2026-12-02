@@ -26,6 +26,12 @@ export const INTERFACES: InterfaceDef[] = [
     description: 'Rail de ícones, orbes de luz e superfícies neon — visual alternativo',
     component: lazy(() => import('@/interfaces/Aurora')),
   },
+  {
+    id: 'prisma',
+    label: 'TurboDown Prisma',
+    description: 'Material Design (MUI) com vidro — drawer lateral e app bar',
+    component: lazy(() => import('@/interfaces/Prisma')),
+  },
 ]
 
 const STORAGE_KEY = 'td-ui-interface'

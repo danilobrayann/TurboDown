@@ -616,3 +616,25 @@ html.light .fp-bar .hover\:bg-white\/10:hover { background-color: rgb(255 255 25
 .iface-aurora button:hover:not(:disabled) {
   transition: background .15s ease, box-shadow .15s ease;
 }
+
+/* ═══ Interface Prisma — MUI + glass mais acentuado ═══ */
+.iface-prisma .glass {
+  background:
+    linear-gradient(var(--td-glass-tint, transparent), var(--td-glass-tint, transparent)),
+    rgba(255, 255, 255, .09);
+  border-color: rgba(139, 92, 246, .18);
+  box-shadow:
+    0 10px 34px -14px rgba(0, 0, 0, .65),
+    0 0 26px -14px var(--td-brand-a, #8b5cf6),
+    inset 0 1px 0 rgba(255, 255, 255, .08);
+  backdrop-filter: blur(26px) saturate(170%);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+}
+.iface-prisma .glass-strong {
+  background:
+    linear-gradient(var(--td-glass-tint-strong, transparent), var(--td-glass-tint-strong, transparent)),
+    rgba(10, 10, 22, .82);
+  border-color: rgba(139, 92, 246, .24);
+  backdrop-filter: blur(34px) saturate(180%);
+  -webkit-backdrop-filter: blur(34px) saturate(180%);
+}

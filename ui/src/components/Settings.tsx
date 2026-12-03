@@ -330,7 +330,7 @@ function DownloadsGroup() {
       <Row label="User-Agent personalizado" hint="Deixe vazio para o padrão (Chrome atual)">
         <input className={inputCls} value={ua} placeholder="Chrome 130 (padrão)"
           onChange={(e) => setUa(e.target.value)}
-          onBlur={() => ua.trim() !== ua || true ? api.setCustomUserAgent?.(ua.trim()).catch(() => {}) : null}
+          onBlur={() => api.setCustomUserAgent?.(ua.trim()).catch(() => {})}
         />
       </Row>
       <div className="grid gap-4 sm:grid-cols-3">

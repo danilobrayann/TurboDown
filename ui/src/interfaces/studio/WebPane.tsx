@@ -49,7 +49,7 @@ export function StudioWebPane({
   const [host, setHost] = useState('')
   const [addr, setAddr] = useState('')
   const homeRef = useRef(homeUrl || src)
-  homeRef.current = homeUrl || src
+  useEffect(() => { homeRef.current = homeUrl || src })
 
   useEffect(() => {
     const wv = wvRef.current

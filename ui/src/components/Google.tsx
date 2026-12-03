@@ -129,7 +129,7 @@ export function Google() {
   const wvRefs = useRef(new Map<string, WebviewTag>())
   const urlFocused = useRef(false)
   const tabsRef = useRef<GTab[]>([])
-  tabsRef.current = tabs
+  useEffect(() => { tabsRef.current = tabs })
 
   const activeTab = tabs.find((t) => t.id === activeId)
   const activeWv = () => wvRefs.current.get(activeId)
@@ -163,9 +163,11 @@ export function Google() {
   }, [tabs.length])
 
   // URL do input segue a aba ativa (se não estiver digitando)
+  const activeUrl = activeTab?.url
+  const activeTabId = activeTab?.id
   useEffect(() => {
-    if (!urlFocused.current && activeTab) setUrlText(activeTab.url)
-  }, [activeTab?.url, activeTab?.id])
+    if (!urlFocused.current && activeUrl) setUrlText(activeUrl)
+  }, [activeUrl, activeTabId])
 
   // ── Histórico ──
   const recordHistory = useCallback((tab: GTab, url: string, title: string) => {

@@ -28,7 +28,7 @@ export function BrowserPane({ src, partition, homeUrl, siteName, siteSub, loadin
   const [error, setError] = useState('')
   const [host, setHost] = useState('')
   const homeRef = useRef(homeUrl || src)
-  homeRef.current = homeUrl || src
+  useEffect(() => { homeRef.current = homeUrl || src })
 
   useEffect(() => {
     const wv = wvRef.current

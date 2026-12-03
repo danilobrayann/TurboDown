@@ -256,6 +256,14 @@ export function PlayerBar({ onOpenYouTube }: { onOpenYouTube: () => void }) {
     return () => clearInterval(id)
   }, [exec])
 
+  const applyCustomColor = (hex: string) => {
+    const bar = barRef.current
+    if (!bar) return
+    const n = parseInt(hex.slice(1), 16)
+    const r = Math.min(255, ((n >> 16) & 255) + 60), g = Math.min(255, ((n >> 8) & 255) + 60), b = Math.min(255, (n & 255) + 60)
+    bar.style.setProperty('--fp-accent2', `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`)
+  }
+
   // ── Tema + cor custom (localStorage, igual legado) ────────────────────────
   useEffect(() => {
     try {
@@ -265,14 +273,6 @@ export function PlayerBar({ onOpenYouTube }: { onOpenYouTube: () => void }) {
       if (c) { setCustomColor(c); applyCustomColor(c) }
     } catch {}
   }, [])
-
-  const applyCustomColor = (hex: string) => {
-    const bar = barRef.current
-    if (!bar) return
-    const n = parseInt(hex.slice(1), 16)
-    const r = Math.min(255, ((n >> 16) & 255) + 60), g = Math.min(255, ((n >> 8) & 255) + 60), b = Math.min(255, (n & 255) + 60)
-    bar.style.setProperty('--fp-accent2', `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`)
-  }
 
   const cycleTheme = () => {
     const next = (themeIdx + 1) % FP_THEMES.length

@@ -10,7 +10,8 @@
     "build": "npm --prefix ui run build && electron-builder",
     "publish:win": "electron-builder --win --publish always",
     "ui:dev": "npm --prefix ui run dev",
-    "ui:build": "npm --prefix ui run build"
+    "ui:build": "npm --prefix ui run build",
+    "test": "node --test test/"
   },
   "keywords": [
     "youtube",

@@ -15,7 +15,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: node --test test/
+      - run: npm test
 
   ui:
     runs-on: ubuntu-latest

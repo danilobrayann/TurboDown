@@ -2470,13 +2470,28 @@ if (btnImportSettings) {
 }
 
 // Seletor de interface: clássico ↔ React (reinicia o app)
+// O select lista todas as interfaces React — a escolha fica salva em
+// localStorage('td-ui-interface'), lido pelo registry do app React.
 const btnSwitchUiReact = document.getElementById('btn-switch-ui-react');
+const uiInterfaceSelect = document.getElementById('ui-interface-select');
 if (btnSwitchUiReact) {
   btnSwitchUiReact.addEventListener('click', () => {
-    if (confirm('Experimentar a nova interface? O app vai reiniciar. Você pode voltar por aqui depois.')) {
+    const iface = uiInterfaceSelect ? uiInterfaceSelect.value : 'turbo-glass';
+    const names = {
+      'turbo-glass': 'TurboDown Glass', aurora: 'TurboDown Aurora',
+      prisma: 'TurboDown Prisma', nexus: 'TurboDown Nexus',
+      orbit: 'TurboDown Orbit', studio: 'TurboDown Studio',
+    };
+    if (confirm(`Ativar a interface ${names[iface] || iface}? O app vai reiniciar.`)) {
+      try { localStorage.setItem('td-ui-interface', iface); } catch {}
       api.setUiMode('react');
     }
   });
+  // Pré-seleciona a última interface React usada
+  try {
+    const saved = localStorage.getItem('td-ui-interface');
+    if (saved && uiInterfaceSelect) uiInterfaceSelect.value = saved;
+  } catch {}
 }
 
 const GOOGLE_HOME_URL = 'https://www.google.com/';

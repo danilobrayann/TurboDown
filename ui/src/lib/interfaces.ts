@@ -44,6 +44,12 @@ export const INTERFACES: InterfaceDef[] = [
     description: 'Dock flutuante embaixo (MUI BottomNavigation) — sem sidebar, visual limpo',
     component: lazy(() => import('@/interfaces/Orbit')),
   },
+  {
+    id: 'studio',
+    label: 'TurboDown Studio',
+    description: 'Do zero com MUI + shadcn — telas reconstruídas, navegação por SpeedDial',
+    component: lazy(() => import('@/interfaces/studio/Studio')),
+  },
 ]
 
 const STORAGE_KEY = 'td-ui-interface'

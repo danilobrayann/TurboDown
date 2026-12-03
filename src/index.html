@@ -2179,8 +2179,17 @@
                     O TurboDown tem uma <strong>nova interface em desenvolvimento</strong> (visual glass moderno).
                     Você pode experimentá-la a qualquer momento — seus dados, temas e configurações são compartilhados entre as duas.
                   </p>
+                  <label for="ui-interface-select" style="display:block; font-size:12px; font-weight:600; margin-bottom:6px; color:var(--text-secondary);">Interface React</label>
+                  <select id="ui-interface-select" class="glass-select" style="width:100%; margin-bottom:10px;">
+                    <option value="turbo-glass">✨ TurboDown Glass — vidro + temas</option>
+                    <option value="aurora">🌌 TurboDown Aurora — rail neon MUI</option>
+                    <option value="prisma">💎 TurboDown Prisma — drawer MUI + glass</option>
+                    <option value="nexus">📑 TurboDown Nexus — abas MUI + shadcn</option>
+                    <option value="orbit">🪐 TurboDown Orbit — dock flutuante</option>
+                    <option value="studio">🎨 TurboDown Studio — do zero MUI + shadcn</option>
+                  </select>
                   <button id="btn-switch-ui-react" class="btn-primary">
-                    <svg class="icon" aria-hidden="true"><use href="#i-zap"/></svg> Experimentar nova interface
+                    <svg class="icon" aria-hidden="true"><use href="#i-zap"/></svg> Ativar interface selecionada
                   </button>
                   <p id="ui-mode-hint" style="margin-top: 10px; color: var(--text-muted); font-size: 11.5px;">
                     Interface atual: <strong>Clássica</strong>

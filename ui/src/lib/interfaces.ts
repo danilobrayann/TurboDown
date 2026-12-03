@@ -32,6 +32,12 @@ export const INTERFACES: InterfaceDef[] = [
     description: 'Material Design (MUI) com vidro — drawer lateral e app bar',
     component: lazy(() => import('@/interfaces/Prisma')),
   },
+  {
+    id: 'nexus',
+    label: 'TurboDown Nexus',
+    description: 'MUI + shadcn/ui — navegação por abas no topo, visual limpo',
+    component: lazy(() => import('@/interfaces/Nexus')),
+  },
 ]
 
 const STORAGE_KEY = 'td-ui-interface'

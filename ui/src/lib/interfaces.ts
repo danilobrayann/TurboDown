@@ -38,6 +38,12 @@ export const INTERFACES: InterfaceDef[] = [
     description: 'MUI + shadcn/ui — navegação por abas no topo, visual limpo',
     component: lazy(() => import('@/interfaces/Nexus')),
   },
+  {
+    id: 'orbit',
+    label: 'TurboDown Orbit',
+    description: 'Dock flutuante embaixo (MUI BottomNavigation) — sem sidebar, visual limpo',
+    component: lazy(() => import('@/interfaces/Orbit')),
+  },
 ]
 
 const STORAGE_KEY = 'td-ui-interface'

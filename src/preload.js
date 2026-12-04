@@ -37,7 +37,13 @@ window.api = {
   openFile:   (p) => ipcRenderer.invoke('open-file', p),
   openFolder: (p) => ipcRenderer.invoke('open-folder', p),
   revealPath: (p) => ipcRenderer.invoke('reveal-path', p),
-  openCategoryFolder: (category, basePath) => ipcRenderer.invoke('open-category-folder', { category, basePath }),
+  openCategoryFolder: (category, basePath) => {
+    // Aceita tanto (category, basePath) quanto ({ category, basePath })
+    const opts = (category && typeof category === 'object')
+      ? category
+      : { category, basePath };
+    return ipcRenderer.invoke('open-category-folder', opts);
+  },
 
   // Download preferences and maintenance
   getDownloadPreferences: () => ipcRenderer.invoke('get-download-preferences'),

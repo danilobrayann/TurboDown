@@ -610,7 +610,9 @@ export function Nuvem() {
                       onDrop={async (e) => {
                         e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.remove('tg-drop-target')
                         if (e.dataTransfer.files?.length) {
-                          const paths = Array.from(e.dataTransfer.files).map((f) => api.tdGetPathForFile?.(f)).filter(Boolean)
+                          const paths = Array.from(e.dataTransfer.files)
+                            .map((f) => api.tdGetPathForFile?.(f))
+                            .filter((p): p is string => !!p)
                           if (paths.length) { await api.telegramUploadDropped([{ name: '', files: paths.map((p: string) => ({ path: p, rel: '' })) }], cp); load() }
                           return
                         }

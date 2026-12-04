@@ -551,6 +551,36 @@ html.light .fp-bar .hover\:bg-white\/10:hover { background-color: rgb(255 255 25
   .dash-art { animation: none; }
 }
 
+/* Orbes reativas ao mouse (dashboard) */
+.dash-orb {
+  position: absolute; top: 0; left: 0; width: 280px; height: 280px;
+  border-radius: 50%; pointer-events: none; z-index: 0;
+  filter: blur(90px); opacity: .14;
+  transition: transform .18s ease-out;
+  will-change: transform;
+}
+.dash-orb.a { background: radial-gradient(circle, var(--accent, #8b5cf6), transparent 65%); }
+.dash-orb.b { background: radial-gradient(circle, #ec4899, transparent 65%); }
+
+/* Equalizador animado ("tocando agora") */
+.eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+.eq i {
+  width: 3px; height: 100%; border-radius: 2px;
+  background: #34d399;
+  animation: eq-bounce .9s ease-in-out infinite;
+  transform-origin: bottom;
+}
+.eq i:nth-child(2) { animation-delay: .18s; }
+.eq i:nth-child(3) { animation-delay: .36s; }
+.eq i:nth-child(4) { animation-delay: .1s; }
+@keyframes eq-bounce {
+  0%, 100% { transform: scaleY(.3); }
+  50%      { transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eq i { animation: none; }
+}
+
 /* ═══ Interface Aurora — rail de ícones + superfícies neon sólidas ═══ */
 .aurora-orb {
   position: absolute; border-radius: 50%;

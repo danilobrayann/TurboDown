@@ -295,6 +295,22 @@ function resolveExistingPath(p) {
       matches = entries.filter((f) => re.test(f));
     }
     if (matches.length === 1) return path.join(dir, matches[0]);
+    // Fallback tolerante: nome salvo pode divergir do real (yt-dlp renomeia,
+    // '�' comeu chars, espaços extras). Casa por prefixo normalizado.
+    if (!matches.length) {
+      const squash = (s) => norm(s).replace(/[^a-z0-9]+/g, '');
+      const t = squash(base);
+      if (t.length >= 8) {
+        const fuzzy = entries.filter((f) => {
+          const s = squash(f);
+          return s === t || s.startsWith(t) || t.startsWith(s) || s.includes(t);
+        });
+        if (fuzzy.length === 1) return path.join(dir, fuzzy[0]);
+        // Vários candidatos: prefere o que tem a mesma extensão
+        const sameExt = fuzzy.filter((f) => path.extname(f).toLowerCase() === path.extname(base).toLowerCase());
+        if (sameExt.length === 1) return path.join(dir, sameExt[0]);
+      }
+    }
   } catch {}
   return p;
 }
@@ -1350,7 +1366,11 @@ async function doTelegramUpload(filePath, title, mediaType = 'document', downloa
         message: `⚠️ Falha no envio: ${e.message}`
       });
     }
-    return { success: false, reason: e.message };
+    // ENOENT = arquivo sumiu do disco (apagado/movido) — mensagem amigável
+    const friendly = e && e.code === 'ENOENT'
+      ? 'Arquivo não encontrado — pode ter sido movido ou apagado'
+      : (e && e.message) || 'Erro desconhecido';
+    return { success: false, reason: friendly };
   }
 }
 

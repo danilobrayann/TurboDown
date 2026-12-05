@@ -4510,19 +4510,64 @@ body.transparent-mode .nav {
 #tab-dashboard.focus .dash-wrap { justify-content: center; }
 #tab-dashboard.focus .dash-hero { min-height: 60vh; display: flex; flex-direction: column; justify-content: center; }
 
-/* Dashboard minimizado → bolinha flutuante à direita */
+/* Dashboard minimizado → bolinha flutuante à direita (glass + mini-player) */
 .dash-bubble {
   position: absolute; right: 18px; top: 50%; transform: translateY(-50%);
-  width: 52px; height: 52px; border-radius: 50%; border: none; cursor: pointer;
-  background: linear-gradient(135deg, rgba(122,184,255,.9), rgba(167,139,250,.9));
-  color: #fff; font-size: 22px;
-  box-shadow: 0 8px 24px rgba(0,0,0,.4), 0 0 0 1px rgba(255,255,255,.15) inset;
+  width: 56px; height: 56px; border-radius: 50%; border: 1px solid rgba(255,255,255,.14); cursor: pointer;
+  background: linear-gradient(135deg, rgba(30,30,52,.82), rgba(18,18,34,.88));
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  color: #fff; font-size: 20px; overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0,0,0,.45), 0 0 18px rgba(122,184,255,.18), inset 0 1px 0 rgba(255,255,255,.12);
   display: grid; place-items: center; z-index: 5;
-  transition: transform .15s, box-shadow .15s;
-  animation: dash-bubble-in .3s ease-out;
+  transition: transform .2s cubic-bezier(.34,1.56,.64,1), box-shadow .25s;
+  animation: dash-bubble-in .3s ease-out, dash-bubble-breathe 3.2s ease-in-out infinite;
 }
-.dash-bubble:hover { transform: translateY(-50%) scale(1.08); box-shadow: 0 10px 30px rgba(122,184,255,.4); }
+.dash-bubble:hover {
+  transform: translateY(-50%) scale(1.1);
+  box-shadow: 0 14px 38px rgba(0,0,0,.5), 0 0 26px rgba(167,139,250,.35), inset 0 1px 0 rgba(255,255,255,.16);
+}
 .dash-bubble.hidden { display: none; }
+.dash-bubble:focus-visible { outline: 2px solid var(--accent, #7ab8ff); outline-offset: 3px; }
+
+/* Mini-player: capa do vídeo ocupa a bolinha */
+.dash-bubble-art {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; border-radius: 50%;
+  animation: dash-bubble-art-in .4s ease-out;
+}
+@keyframes dash-bubble-art-in { from { opacity: 0; transform: scale(1.25); } to { opacity: 1; transform: scale(1); } }
+.dash-bubble.arting .dash-bubble-ico { display: none; }
+.dash-bubble.arting .dash-bubble-eq { display: flex; }
+
+/* EQ animado no canto da bolinha quando toca */
+.dash-bubble-eq {
+  display: none; position: absolute; right: 3px; bottom: 3px;
+  align-items: flex-end; gap: 1.5px; height: 12px; padding: 2px 3px;
+  border-radius: 6px; background: rgba(0,0,0,.55); backdrop-filter: blur(4px);
+}
+.dash-bubble-eq i {
+  width: 2.5px; border-radius: 1px; background: var(--accent, #7ab8ff);
+  animation: dash-eq .9s ease-in-out infinite;
+}
+.dash-bubble-eq i:nth-child(1) { height: 40%; animation-delay: 0s; }
+.dash-bubble-eq i:nth-child(2) { height: 90%; animation-delay: .15s; }
+.dash-bubble-eq i:nth-child(3) { height: 60%; animation-delay: .3s; }
+.dash-bubble-eq i:nth-child(4) { height: 75%; animation-delay: .45s; }
+@keyframes dash-eq { 0%,100% { transform: scaleY(.4); } 50% { transform: scaleY(1); } }
+
+/* Glow pulsante quando tem música tocando */
+.dash-bubble.playing {
+  animation: dash-bubble-in .3s ease-out, dash-bubble-breathe 3.2s ease-in-out infinite, dash-bubble-glow 2.2s ease-in-out infinite;
+}
+@keyframes dash-bubble-breathe {
+  0%, 100% { transform: translateY(-50%) scale(1); }
+  50%      { transform: translateY(-50%) scale(1.045); }
+}
+@keyframes dash-bubble-glow {
+  0%, 100% { box-shadow: 0 10px 30px rgba(0,0,0,.45), 0 0 14px rgba(122,184,255,.22), inset 0 1px 0 rgba(255,255,255,.12); }
+  50%      { box-shadow: 0 10px 30px rgba(0,0,0,.45), 0 0 34px rgba(167,139,250,.55), inset 0 1px 0 rgba(255,255,255,.12); }
+}
 @keyframes dash-bubble-in {
   from { opacity: 0; transform: translateY(-50%) scale(.6); }
   to   { opacity: 1; transform: translateY(-50%) scale(1); }

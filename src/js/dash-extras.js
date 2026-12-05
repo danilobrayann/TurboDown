@@ -126,6 +126,8 @@
   // ── Minimizar dashboard → bolinha flutuante ─────────────────────────────
   const minBtn = $('dash-min');
   const bubble = $('dash-bubble');
+  const bubbleArt = $('dash-bubble-art');
+  const bubbleIco = dash.querySelector('.dash-bubble-ico');
   const setMin = (on) => {
     dash.classList.toggle('min', on);
     bubble?.classList.toggle('hidden', !on);
@@ -134,4 +136,34 @@
   try { if (localStorage.getItem('td-dash-min') === '1') setMin(true); } catch {}
   minBtn?.addEventListener('click', () => setMin(true));
   bubble?.addEventListener('click', () => setMin(false));
+
+  // ── Bolinha = mini-player: capa do vídeo + glow quando toca ──────────────
+  // Poll 3s — ytMeta retorna {cover, coverHQ, title, artist}; combinamos com
+  // o estado paused do vídeo pra saber se está tocando de verdade.
+  const BUBBLE_META_JS = `(() => {
+    const meta = (${FP_SELS.ytMeta});
+    if (!meta) return null;
+    const v = ${FP_SELS.video};
+    return { cover: meta.coverHQ || meta.cover || '', title: meta.title || '', artist: meta.artist || '', paused: v ? !!v.paused : true };
+  })()`;
+  let lastCover = '';
+  async function updateBubble() {
+    if (!bubble || bubble.classList.contains('hidden')) return;
+    const m = await exec(BUBBLE_META_JS);
+    if (!m) { bubble.classList.remove('playing', 'arting'); return; }
+    const playing = !!m.cover && !m.paused;
+    bubble.classList.toggle('playing', playing);
+    bubble.classList.toggle('arting', !!m.cover);
+    if (bubbleArt && m.cover && m.cover !== lastCover) {
+      lastCover = m.cover;
+      bubbleArt.src = m.cover;
+      bubbleArt.classList.remove('hidden');
+    } else if (bubbleArt && !m.cover) {
+      lastCover = '';
+      bubbleArt.classList.add('hidden');
+    }
+    bubble.title = m.title ? `${m.title}${m.artist ? ' — ' + m.artist : ''}\n(clique para abrir o dashboard)` : 'Abrir dashboard';
+  }
+  setInterval(updateBubble, 3000);
+  updateBubble();
 })();

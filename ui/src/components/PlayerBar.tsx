@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Play, Pause, SkipBack, SkipForward, Shuffle, Repeat,
   Volume2, VolumeX, Mic, Palette, SunMoon, Minus, Music, X,
+  PanelBottom, PanelTop, PanelLeft, PanelRight,
 } from 'lucide-react'
 import { api } from '@/lib/api'
 
@@ -120,6 +121,16 @@ const DISCORD_GENERIC_JS = `(() => {
 
 const FP_THEMES = ['fp-theme-0', 'fp-theme-1', 'fp-theme-2', 'fp-theme-3', 'fp-theme-4', 'fp-theme-5', 'fp-theme-t']
 
+// Posições do player: rodapé (dock), topo, ou flutuante lateral
+export type PlayerPos = 'bottom' | 'top' | 'left' | 'right'
+const PLAYER_POS: PlayerPos[] = ['bottom', 'top', 'left', 'right']
+const POS_ICONS: Record<PlayerPos, typeof PanelBottom> = {
+  bottom: PanelBottom, top: PanelTop, left: PanelLeft, right: PanelRight,
+}
+const POS_LABELS: Record<PlayerPos, string> = {
+  bottom: 'Rodapé', top: 'Topo', left: 'Esquerda', right: 'Direita',
+}
+
 const fmt = (s: number) => {
   s = Math.max(0, Math.floor(s || 0))
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
@@ -158,6 +169,7 @@ export function PlayerBar({ onOpenYouTube }: { onOpenYouTube: () => void }) {
   const [lyrics, setLyrics] = useState('')
   const [shuffleOn, setShuffleOn] = useState(false)
   const [repeatOn, setRepeatOn] = useState(false)
+  const [pos, setPos] = useState<PlayerPos>('bottom')
   const pausedRef = useRef(true)
   const barRef = useRef<HTMLDivElement>(null)
   const colorInputRef = useRef<HTMLInputElement>(null)
@@ -271,6 +283,8 @@ export function PlayerBar({ onOpenYouTube }: { onOpenYouTube: () => void }) {
       if (t && FP_THEMES.includes(t)) setThemeIdx(FP_THEMES.indexOf(t))
       const c = localStorage.getItem('td-fp-custom')
       if (c) { setCustomColor(c); applyCustomColor(c) }
+      const p = localStorage.getItem('td-fp-pos')
+      if (p && PLAYER_POS.includes(p as PlayerPos)) setPos(p as PlayerPos)
     } catch {}
   }, [])
 
@@ -294,6 +308,14 @@ export function PlayerBar({ onOpenYouTube }: { onOpenYouTube: () => void }) {
       bar.style.setProperty('--fp-accent', hex)
       applyCustomColor(hex)
     }
+  }
+
+  const cyclePos = () => {
+    setPos((p) => {
+      const next = PLAYER_POS[(PLAYER_POS.indexOf(p) + 1) % PLAYER_POS.length]
+      try { localStorage.setItem('td-fp-pos', next) } catch {}
+      return next
+    })
   }
 
   // ── Ações ─────────────────────────────────────────────────────────────────
@@ -343,12 +365,22 @@ export function PlayerBar({ onOpenYouTube }: { onOpenYouTube: () => void }) {
 
   if (!visible) return null
 
+  const PosIcon = POS_ICONS[pos]
+  const side = pos === 'left' || pos === 'right'
+
+  // Posição do botão flutuante quando minimizado
+  const reopenPos =
+    pos === 'top' ? 'fixed top-4 right-4 z-50'
+    : pos === 'left' ? 'fixed left-4 top-1/2 z-50 -translate-y-1/2'
+    : pos === 'right' ? 'fixed right-4 top-1/2 z-50 -translate-y-1/2'
+    : 'fixed bottom-4 right-4 z-50'
+
   // ── Minimizado: botão flutuante ───────────────────────────────────────────
   if (minimized) {
     return (
       <button
         onClick={() => setMinimized(false)}
-        className="fp-reopen fixed bottom-4 right-4 z-50 grid h-12 w-12 place-items-center overflow-hidden rounded-full shadow-xl transition hover:scale-110"
+        className={`${reopenPos} grid h-12 w-12 place-items-center overflow-hidden rounded-full shadow-xl transition hover:scale-110`}
         title="Abrir player"
         style={{ background: 'linear-gradient(135deg, var(--fp-accent, #7ab8ff), var(--fp-accent2, #a78bfa))' }}
       >
@@ -359,11 +391,86 @@ export function PlayerBar({ onOpenYouTube }: { onOpenYouTube: () => void }) {
 
   const pct = dur > 0 ? Math.min(100, (cur / dur) * 100) : 0
 
+  // Layout lateral (left/right): card flutuante vertical compacto
+  if (side) {
+    const sideCls = pos === 'left' ? 'left-3 top-1/2 -translate-y-1/2' : 'right-3 top-1/2 -translate-y-1/2'
+    return (
+      <>
+        <div
+          ref={barRef}
+          className={`fp-bar fp-theme-${themeIdx === 6 ? 't' : themeIdx} fp-bar-side fixed z-40 flex w-[68px] flex-col items-center gap-2.5 rounded-2xl border border-white/10 bg-[#101018]/85 px-2 py-3 backdrop-blur-2xl ${playing ? 'playing' : ''} ${sideCls}`}
+          style={{ ['--fp-accent' as any]: customColor || undefined }}
+        >
+          {/* Capa */}
+          <button onClick={onOpenYouTube} className="fp-disc-wrap relative h-12 w-12 shrink-0" title="Abrir no YouTube">
+            <div className="fp-cover absolute inset-0 overflow-hidden rounded-full border-2 border-white/15 bg-white/5">
+              {cover && <img src={cover} alt="" className="h-full w-full object-cover" onError={(e) => { const i = e.currentTarget; if (!i.src.endsWith('/hqdefault.jpg')) i.src = i.src.replace('maxresdefault', 'hqdefault') }} />}
+            </div>
+            <div className="fp-eq pointer-events-none absolute -bottom-0.5 -right-0.5 flex h-4 items-end gap-[2px]">
+              <span /><span /><span /><span />
+            </div>
+          </button>
+
+          {/* Play central */}
+          <button onClick={toggle} className="fp-btn fp-play h-11 w-11 shrink-0 rounded-full text-white transition hover:scale-105"
+            style={{ background: 'linear-gradient(135deg, var(--fp-accent, #7ab8ff), var(--fp-accent2, #a78bfa))' }}>
+            {paused ? <Play size={18} className="ml-0.5" /> : <Pause size={18} />}
+          </button>
+
+          {/* Anterior / Próximo */}
+          <div className="flex shrink-0 flex-col items-center gap-1">
+            <button onClick={() => exec(PREV_JS)} className="fp-btn" title="Anterior"><SkipBack size={15} /></button>
+            <button onClick={() => exec(NEXT_JS)} className="fp-btn" title="Próximo"><SkipForward size={15} /></button>
+          </div>
+
+          {/* Progresso vertical */}
+          <div
+            className="fp-progress-v relative h-24 w-1.5 cursor-pointer rounded-full bg-white/15"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect()
+              seek(Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height)))
+            }}
+          >
+            <div className="absolute bottom-0 left-0 w-full rounded-full" style={{ height: `${pct}%`, background: 'linear-gradient(180deg, var(--fp-accent, #7ab8ff), var(--fp-accent2, #a78bfa))' }} />
+          </div>
+          <span className="text-[9px] tabular-nums text-white/50">{fmt(cur)}</span>
+
+          {/* Volume (só mudo) + extras */}
+          <button onClick={toggleMute} className="fp-btn" title={muted ? 'Ativar som' : 'Mudo'}>
+            {muted || vol === 0 ? <VolumeX size={15} /> : <Volume2 size={15} />}
+          </button>
+          <button onClick={openLyrics} className="fp-btn" title="Letra da música"><Mic size={14} /></button>
+          <button onClick={cyclePos} className="fp-btn" title={`Posição: ${POS_LABELS[pos]} — clique p/ trocar`}><PosIcon size={14} /></button>
+          <button onClick={cycleTheme} className="fp-btn" title="Tema do player"><SunMoon size={14} /></button>
+          <button onClick={() => setMinimized(true)} className="fp-btn" title="Minimizar player"><Minus size={14} /></button>
+        </div>
+
+        {/* Modal de letra */}
+        {lyricsOpen && (
+          <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" onClick={() => setLyricsOpen(false)}>
+            <div className="glass-strong w-full max-w-lg rounded-2xl p-5" onClick={(e) => e.stopPropagation()}>
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="text-sm font-bold">{title || 'Letra'}</h3>
+                <button onClick={() => setLyricsOpen(false)} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-white/10"><X size={15} /></button>
+              </div>
+              <div className="max-h-[50vh] overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed text-foreground/85">{lyrics}</div>
+            </div>
+          </div>
+        )}
+      </>
+    )
+  }
+
+  // Topo ou rodapé: barra horizontal
+  const barCls = pos === 'top'
+    ? 'fixed top-0 inset-x-0 z-40 flex h-16 items-center gap-3 border-b border-white/10 bg-[#101018]/85 px-4 backdrop-blur-2xl rounded-none'
+    : 'relative z-40 flex h-16 shrink-0 items-center gap-3 border-t border-white/10 bg-[#101018]/85 px-4 backdrop-blur-2xl'
+
   return (
     <>
       <div
         ref={barRef}
-        className={`fp-bar fp-theme-${themeIdx === 6 ? 't' : themeIdx} relative z-40 flex h-16 shrink-0 items-center gap-3 border-t border-white/10 bg-[#101018]/85 px-4 backdrop-blur-2xl ${playing ? 'playing' : ''}`}
+        className={`fp-bar fp-theme-${themeIdx === 6 ? 't' : themeIdx} ${barCls} ${playing ? 'playing' : ''}`}
         style={{ ['--fp-accent' as any]: customColor || undefined }}
       >
         {/* Capa + eq */}
@@ -425,6 +532,7 @@ export function PlayerBar({ onOpenYouTube }: { onOpenYouTube: () => void }) {
         <button onClick={() => colorInputRef.current?.click()} className="fp-btn" title="Cor do player"><Palette size={15} /></button>
         <input ref={colorInputRef} type="color" value={customColor || '#7ab8ff'} onChange={(e) => pickColor(e.target.value)} className="hidden" />
         <button onClick={cycleTheme} className="fp-btn" title="Tema do player"><SunMoon size={15} /></button>
+        <button onClick={cyclePos} className="fp-btn" title={`Posição: ${POS_LABELS[pos]} — clique p/ trocar`}><PosIcon size={15} /></button>
         <button onClick={() => setMinimized(true)} className="fp-btn" title="Minimizar player"><Minus size={15} /></button>
       </div>
 

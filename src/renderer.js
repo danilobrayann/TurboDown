@@ -1903,12 +1903,12 @@ function renderHistory() {
           format: item.format,
           downloadId: 'hist-' + (item.date || Date.now())
         }).then(res => {
-          if (res && res.ok) {
+          if (res && (res.ok || res.success)) {
             btnTg.textContent = '🟢 ✅ Enviado para o Telegram!';
             btnTg.style.color = '#00f5a0';
           } else {
             btnTg.disabled = false;
-            const reason = (res && res.error) || 'Verifique se o Bot está configurado';
+            const reason = (res && (res.error || res.reason || res.message)) || 'Verifique se o Bot está configurado';
             btnTg.textContent = `🔴 ⚠️ Falha no envio: ${reason}`;
             btnTg.style.color = '#ff6666';
             btnTg.title = `Falha: ${reason}. Clique para tentar novamente.`;

@@ -275,6 +275,30 @@ function detectTelegramMediaType(filePath) {
   return 'document';
 }
 
+// Paths salvos antes do fix de encoding (PYTHONUTF8) podem ter '�' no lugar
+// de acentos ("V�deos"). Se o path não existe, procura na pasta um arquivo
+// cujo nome bata ignorando diacríticos — e devolve o path real.
+function resolveExistingPath(p) {
+  if (!p || typeof p !== 'string') return p;
+  if (fs.existsSync(p)) return p;
+  try {
+    const dir = path.dirname(p);
+    const base = path.basename(p);
+    const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const target = norm(base);
+    const entries = fs.readdirSync(dir);
+    let matches = entries.filter((f) => norm(f) === target);
+    if (!matches.length && base.includes('�')) {
+      // '�' = 1 char perdido: casa qualquer caractere não-separador
+      const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp('^' + base.split('�').map(esc).join('[^\\\\/:*?"<>|]') + '$', 'i');
+      matches = entries.filter((f) => re.test(f));
+    }
+    if (matches.length === 1) return path.join(dir, matches[0]);
+  } catch {}
+  return p;
+}
+
 // Tipos que já são compactados — zipar só desperdiça tempo/disco; vai direto pro split
 const NON_COMPRESS_EXT = new Set([
   '.mp4', '.mkv', '.webm', '.mov', '.avi', '.m4v', '.mp3', '.m4a', '.ogg', '.opus',
@@ -826,7 +850,7 @@ ipcMain.handle('telegram-preview-file', async (_event, id) => {
 ipcMain.handle('telegram-upload-path', async (_event, filePath) => {
   const bot = ensureTelegramBot();
   if (!bot || !telegramChatId) return { success: false, message: 'Bot não conectado' };
-  const p = String(filePath || '').trim();
+  const p = resolveExistingPath(String(filePath || '').trim());
   if (!p || !fs.existsSync(p) || !fs.statSync(p).isFile()) {
     return { success: false, message: 'Arquivo inválido' };
   }
@@ -1331,9 +1355,10 @@ async function doTelegramUpload(filePath, title, mediaType = 'document', downloa
 }
 
 ipcMain.handle('upload-file-telegram', async (_event, { filePath, title, format, downloadId }) => {
+  const target = resolveExistingPath(filePath);
   const isAudio = AUDIO_FORMATS.includes(format);
   const mediaType = isAudio ? 'audio' : 'video';
-  return uploadToTelegram(filePath, title, mediaType, downloadId, { source: 'manual', folder: 'Enviados' });
+  return uploadToTelegram(target, title, mediaType, downloadId, { source: 'manual', folder: 'Enviados' });
 });
 
 ipcMain.handle('get-telegram-config', () => {
@@ -2253,7 +2278,12 @@ ipcMain.handle('inspect-playlist', async (event, url) => {
       const args = ['--flat-playlist', '--dump-single-json', '--no-warnings'];
       if (cookiesFile) args.push('--cookies', cookiesFile);
       args.push(url);
-      const child = spawn(ytDlpCmd, args, { shell: false });
+      // PYTHONUTF8/PYTHONIOENCODING: yt-dlp sai em UTF-8 — sem isso o Windows
+      // escreve na codepage do console e acentos viram � nos paths/títulos
+      const child = spawn(ytDlpCmd, args, {
+        shell: false,
+        env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' }
+      });
       let stdoutData = '';
 
       child.stdout.on('data', (d) => { stdoutData += d.toString(); });
@@ -2513,7 +2543,11 @@ async function runDownloadJob(job) {
 
   return new Promise((resolve, reject) => {
     const id = request.downloadId;
-    const child = spawn(getYtDlpPath(), plan.args, { shell: false, windowsHide: true });
+    const child = spawn(getYtDlpPath(), plan.args, {
+      shell: false,
+      windowsHide: true,
+      env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' }
+    });
     job.child = child;
     job.status = 'downloading';
     job.pauseRequested = false;
@@ -2805,7 +2839,8 @@ ipcMain.handle('cancel-download', (event, downloadId) => {
 
 // ─── Open File / Folder ───────────────────────────────────────────────────────
 ipcMain.handle('open-file', async (event, filePath) => {
-  const error = await shell.openPath(filePath);
+  const target = resolveExistingPath(filePath);
+  const error = await shell.openPath(target);
   if (error) {
     throw new Error(`Não foi possível abrir o arquivo: ${error}`);
   }
@@ -2828,12 +2863,13 @@ ipcMain.handle('open-folder', async (event, folderPath) => {
 
 // Reabre a pasta do arquivo já com ele selecionado no Explorer
 ipcMain.handle('reveal-path', async (event, filePath) => {
-  if (!filePath || !fs.existsSync(filePath)) return false;
+  const target = resolveExistingPath(filePath);
+  if (!target || !fs.existsSync(target)) return false;
   if (process.platform === 'win32') {
-    spawn('explorer.exe', ['/select,', filePath], { windowsHide: true, detached: true });
+    spawn('explorer.exe', ['/select,', target], { windowsHide: true, detached: true });
     return true;
   }
-  const error = await shell.openPath(path.dirname(filePath));
+  const error = await shell.openPath(path.dirname(target));
   if (error) throw new Error(`Não foi possível abrir a pasta: ${error}`);
   return true;
 });

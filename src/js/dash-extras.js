@@ -122,4 +122,16 @@
     focusBtn.textContent = on ? '🗗' : '⛶';
     focusBtn.title = on ? 'Sair do modo foco' : 'Modo foco (só relógio)';
   });
+
+  // ── Minimizar dashboard → bolinha flutuante ─────────────────────────────
+  const minBtn = $('dash-min');
+  const bubble = $('dash-bubble');
+  const setMin = (on) => {
+    dash.classList.toggle('min', on);
+    bubble?.classList.toggle('hidden', !on);
+    try { localStorage.setItem('td-dash-min', on ? '1' : '0'); } catch {}
+  };
+  try { if (localStorage.getItem('td-dash-min') === '1') setMin(true); } catch {}
+  minBtn?.addEventListener('click', () => setMin(true));
+  bubble?.addEventListener('click', () => setMin(false));
 })();

@@ -1766,7 +1766,9 @@ function updateDownloadCard(id, data) {
     } else if (status === 'complete') {
       addAction('<svg class="icon"><use href="#i-folder-open"/></svg> Abrir Pasta', 'primary', () => {
         if (dl.filePath) {
-          api.revealPath(dl.filePath).catch(() => api.openFolder(dl.targetFolder || downloadPath));
+          api.revealPath(dl.filePath)
+            .then((ok) => { if (ok === false) api.openFolder(dl.targetFolder || downloadPath).catch(err => alert(err.message)); })
+            .catch(() => api.openFolder(dl.targetFolder || downloadPath).catch(err => alert(err.message)));
         } else {
           api.openFolder(dl.targetFolder || downloadPath).catch(err => alert(err.message));
         }

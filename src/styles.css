@@ -4510,6 +4510,28 @@ body.transparent-mode .nav {
 #tab-dashboard.focus .dash-wrap { justify-content: center; }
 #tab-dashboard.focus .dash-hero { min-height: 60vh; display: flex; flex-direction: column; justify-content: center; }
 
+/* Dashboard minimizado → bolinha flutuante à direita */
+.dash-bubble {
+  position: absolute; right: 18px; top: 50%; transform: translateY(-50%);
+  width: 52px; height: 52px; border-radius: 50%; border: none; cursor: pointer;
+  background: linear-gradient(135deg, rgba(122,184,255,.9), rgba(167,139,250,.9));
+  color: #fff; font-size: 22px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.4), 0 0 0 1px rgba(255,255,255,.15) inset;
+  display: grid; place-items: center; z-index: 5;
+  transition: transform .15s, box-shadow .15s;
+  animation: dash-bubble-in .3s ease-out;
+}
+.dash-bubble:hover { transform: translateY(-50%) scale(1.08); box-shadow: 0 10px 30px rgba(122,184,255,.4); }
+.dash-bubble.hidden { display: none; }
+@keyframes dash-bubble-in {
+  from { opacity: 0; transform: translateY(-50%) scale(.6); }
+  to   { opacity: 1; transform: translateY(-50%) scale(1); }
+}
+#tab-dashboard.min .dash-wrap,
+#tab-dashboard.min .dash-orb,
+#tab-dashboard.min .dash-hero-cover { display: none; }
+#tab-dashboard.min .dash-bubble { display: grid; }
+
 /* Animação de entrada dos cards */
 @keyframes dash-in {
   from { opacity: 0; transform: translateY(14px); }

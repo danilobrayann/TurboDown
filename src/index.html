@@ -983,25 +983,39 @@
           <!-- ════ TAB: DASHBOARD ════ -->
           <div class="tab active" id="tab-dashboard">
             <div class="dash-hero-cover" id="dash-hero-cover"></div>
+            <div class="dash-orb a"></div>
+            <div class="dash-orb b"></div>
             <div class="dash-wrap">
               <div class="dash-hero glass-card">
+                <button class="dash-focus-btn" id="dash-focus" title="Modo foco (só relógio)">⛶</button>
                 <div class="dash-clock" id="dash-clock">--:--</div>
                 <div class="dash-date" id="dash-date"></div>
                 <div class="dash-greeting" id="dash-greeting"></div>
               </div>
               <div class="dash-stats">
-                <div class="dash-stat glass-card"><div class="dash-stat-ico">⚡</div><div><div class="dash-stat-num" id="dash-dl-count">—</div><div class="dash-stat-label">Downloads ativos</div></div></div>
+                <div class="dash-stat glass-card"><div class="dash-stat-ico">⚡</div><div class="dash-stat-body"><div class="dash-stat-num" id="dash-dl-count">—</div><div class="dash-stat-label">Downloads ativos</div><div class="dash-spark" id="dash-spark"></div></div></div>
                 <div class="dash-stat glass-card"><div class="dash-stat-ico">☁️</div><div><div class="dash-stat-num" id="dash-cloud-size">—</div><div class="dash-stat-label">Na nuvem</div></div></div>
                 <div class="dash-stat glass-card"><div class="dash-stat-ico">📁</div><div><div class="dash-stat-num" id="dash-cloud-count">—</div><div class="dash-stat-label">Arquivos na nuvem</div></div></div>
                 <div class="dash-stat glass-card"><div class="dash-stat-ico">🕐</div><div><div class="dash-stat-num" id="dash-uptime">—</div><div class="dash-stat-label">Sessão</div></div></div>
               </div>
               <div class="dash-nowplaying glass-card hidden" id="dash-nowplaying">
                 <div class="dnp-disc"><img id="dnp-cover" alt="" /><div class="dnp-hole"></div><div class="dnp-eq"><span></span><span></span><span></span><span></span></div></div>
-                <div class="dnp-info">
-                  <div class="dnp-title" id="dnp-title">—</div>
-                  <div class="dnp-artist" id="dnp-artist">—</div>
+                <div class="dnp-main">
+                  <div class="dnp-info">
+                    <div class="dnp-title" id="dnp-title">—</div>
+                    <div class="dnp-artist" id="dnp-artist">—</div>
+                  </div>
+                  <div class="dnp-controls">
+                    <button class="dnp-btn" id="dnp-prev" title="Anterior">⏮</button>
+                    <button class="dnp-btn dnp-toggle" id="dnp-toggle" title="Tocar/Pausar"><span id="dnp-ico-play">▶</span><span id="dnp-ico-pause" class="hidden">⏸</span></button>
+                    <button class="dnp-btn" id="dnp-next" title="Próxima">⏭</button>
+                  </div>
                 </div>
-                <div class="dnp-hint">Tocando agora — clique para abrir</div>
+                <div class="dnp-progress">
+                  <span class="dnp-time" id="dnp-cur">0:00</span>
+                  <div class="dnp-bar" id="dnp-bar"><div class="dnp-bar-fill" id="dnp-fill"></div></div>
+                  <span class="dnp-time" id="dnp-dur">0:00</span>
+                </div>
               </div>
               <div class="dash-upload glass-card hidden" id="dash-upload">
                 <div class="du-ico">☁️</div>
@@ -2412,6 +2426,7 @@
     <script src="js/player-selectors.js"></script>
     <script src="renderer.js"></script>
     <script src="js/player.js"></script>
+    <script src="js/dash-extras.js"></script>
     <script src="js/nuvem.js"></script>
   </body>
 </html>

@@ -4448,6 +4448,82 @@ body.transparent-mode .nav {
 .dnp-artist { font-size: 12px; color: var(--text-secondary, #99a); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
 .dnp-hint { font-size: 10px; color: var(--text-muted, #778); text-transform: uppercase; letter-spacing: .6px; flex-shrink: 0; }
 
+/* Mini-player no card Agora Tocando */
+.dash-nowplaying { flex-wrap: wrap; }
+.dnp-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
+.dnp-controls { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.dnp-btn {
+  width: 34px; height: 34px; border: none; border-radius: 10px; cursor: pointer;
+  background: rgba(255,255,255,.07); color: var(--text-primary, #eee);
+  font-size: 14px; display: grid; place-items: center;
+  transition: background .15s, transform .1s;
+}
+.dnp-btn:hover { background: rgba(255,255,255,.14); }
+.dnp-btn:active { transform: scale(.93); }
+.dnp-toggle {
+  width: 40px; height: 40px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--fp-accent, #7ab8ff), var(--fp-accent2, #a78bfa));
+  color: #fff; font-size: 15px;
+  box-shadow: 0 4px 14px rgba(122,184,255,.3);
+}
+.dnp-toggle:hover { filter: brightness(1.12); }
+.dnp-progress { flex-basis: 100%; display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.dnp-time { font-size: 10px; font-weight: 600; color: var(--text-muted, #778); font-variant-numeric: tabular-nums; min-width: 34px; }
+.dnp-time:last-child { text-align: right; }
+.dnp-bar { flex: 1; height: 5px; border-radius: 99px; background: rgba(255,255,255,.1); cursor: pointer; position: relative; }
+.dnp-bar-fill {
+  height: 100%; border-radius: 99px;
+  background: linear-gradient(90deg, var(--fp-accent, #7ab8ff), var(--fp-accent2, #a78bfa));
+  transition: width .8s linear; max-width: 100%;
+}
+
+/* Sparkline de downloads (7 dias) */
+.dash-stat-body { flex: 1; min-width: 0; }
+.dash-spark { margin-top: 4px; opacity: .85; }
+.dash-spark svg { display: block; overflow: visible; }
+
+/* Orbes reativas ao mouse */
+.dash-orb {
+  position: absolute; top: 0; left: 0; width: 280px; height: 280px;
+  border-radius: 50%; pointer-events: none; z-index: 0;
+  filter: blur(90px); opacity: .13;
+  transition: transform .18s ease-out;
+  will-change: transform;
+}
+.dash-orb.a { background: radial-gradient(circle, var(--accent, #7ab8ff), transparent 65%); }
+.dash-orb.b { background: radial-gradient(circle, #a78bfa, transparent 65%); }
+
+/* Botão modo foco */
+.dash-hero { position: relative; }
+.dash-focus-btn {
+  position: absolute; top: 14px; right: 14px; z-index: 2;
+  width: 32px; height: 32px; border: none; border-radius: 10px; cursor: pointer;
+  background: rgba(255,255,255,.07); color: var(--text-secondary, #99a);
+  font-size: 14px; display: grid; place-items: center;
+  transition: background .15s, color .15s;
+}
+.dash-focus-btn:hover { background: rgba(255,255,255,.14); color: var(--text-primary, #eee); }
+#tab-dashboard.focus .dash-stats,
+#tab-dashboard.focus .dash-nowplaying,
+#tab-dashboard.focus .dash-upload,
+#tab-dashboard.focus .dash-shortcuts { display: none; }
+#tab-dashboard.focus .dash-wrap { justify-content: center; }
+#tab-dashboard.focus .dash-hero { min-height: 60vh; display: flex; flex-direction: column; justify-content: center; }
+
+/* Animação de entrada dos cards */
+@keyframes dash-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.dash-wrap > *:not(.dash-hero-cover):not(.dash-orb) { animation: dash-in .45s ease-out both; }
+.dash-wrap > *:nth-child(2) { animation-delay: .08s; }
+.dash-wrap > *:nth-child(3) { animation-delay: .14s; }
+.dash-wrap > *:nth-child(4) { animation-delay: .2s; }
+.dash-wrap > *:nth-child(5) { animation-delay: .26s; }
+@media (prefers-reduced-motion: reduce) {
+  .dash-wrap > *:not(.dash-hero-cover):not(.dash-orb) { animation: none; }
+}
+
 /* Capa do dashboard: efeito Ken Burns suave quando visível */
 .dash-hero-cover.on { animation: dash-cover-drift 24s ease-in-out infinite alternate; }
 @keyframes dash-cover-drift {

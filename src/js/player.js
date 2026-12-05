@@ -200,9 +200,47 @@ document.getElementById('fp-theme')?.addEventListener('click', function () {
     if (t && FP_THEMES.includes(t)) fpSetTheme(t);
   } catch (e) {}
 })();
+// Posição do player — cicla rodapé → topo → esquerda → direita
+const FP_POS = ['bottom', 'top', 'left', 'right'];
+const FP_POS_LABELS = { bottom: 'Rodapé', top: 'Topo', left: 'Esquerda', right: 'Direita' };
+function fpSetPos(p) {
+  const bar = document.getElementById('fp-bar');
+  const reopen = document.getElementById('fp-reopen');
+  if (!bar) return;
+  FP_POS.forEach(c => {
+    bar.classList.remove('fp-pos-' + c);
+    reopen?.classList.remove('fp-pos-' + c);
+    document.body.classList.remove('fp-pos-' + c);
+  });
+  bar.classList.add('fp-pos-' + p);
+  reopen?.classList.add('fp-pos-' + p);
+  document.body.classList.add('fp-pos-' + p);
+  const btn = document.getElementById('fp-pos');
+  if (btn) btn.title = `Posição: ${FP_POS_LABELS[p]} — clique p/ trocar`;
+  try { localStorage.setItem('td-fp-pos', p); } catch (e) {}
+}
+document.getElementById('fp-pos')?.addEventListener('click', function () {
+  const bar = document.getElementById('fp-bar');
+  const cur = FP_POS.findIndex(p => bar.classList.contains('fp-pos-' + p));
+  fpSetPos(FP_POS[(Math.max(0, cur) + 1) % FP_POS.length]);
+});
+(function () {
+  try {
+    const p = localStorage.getItem('td-fp-pos');
+    if (p && FP_POS.includes(p)) fpSetPos(p);
+    else fpSetPos('bottom');
+  } catch (e) { fpSetPos('bottom'); }
+})();
+
+// Progresso: vertical nas posições laterais, horizontal embaixo/ topo
 document.querySelector('.fp-progress')?.addEventListener('click', (e) => {
+  const bar = document.getElementById('fp-bar');
+  const vert = bar && (bar.classList.contains('fp-pos-left') || bar.classList.contains('fp-pos-right'));
   const r = e.currentTarget.getBoundingClientRect();
-  fpSeek(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)));
+  const frac = vert
+    ? Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height))
+    : Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  fpSeek(frac);
 });
 
 // Volume + mudo
@@ -414,7 +452,12 @@ setInterval(async () => {
     document.getElementById('fp-reopen')?.classList.add('hidden');
   }
   const fill = document.getElementById('fp-progress-fill');
-  if (fill) fill.style.width = `${Math.min(100, (st.t / st.d) * 100)}%`;
+  if (fill) {
+    const pct = Math.min(100, (st.t / st.d) * 100);
+    const vert = bar.classList.contains('fp-pos-left') || bar.classList.contains('fp-pos-right');
+    fill.style.width = vert ? '100%' : `${pct}%`;
+    fill.style.height = vert ? `${pct}%` : '';
+  }
   const cur = document.getElementById('fp-cur'), dur = document.getElementById('fp-dur');
   if (cur) cur.textContent = fpFmt(st.t);
   if (dur) dur.textContent = fpFmt(st.d);

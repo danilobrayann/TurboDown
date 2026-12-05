@@ -4264,6 +4264,52 @@ body.dash-cover-on .dash-hero {
   box-shadow: 0 -8px 30px rgba(0,0,0,.45);
 }
 #fp-bar.hidden { display: none; }
+
+/* ===== Posições do player ===== */
+/* Topo: mesma barra, grudada no topo */
+#fp-bar.fp-pos-top {
+  top: 0; bottom: auto;
+  border-top: none; border-bottom: 1px solid rgba(255,255,255,.12);
+  border-radius: 0 0 18px 18px;
+  box-shadow: 0 8px 30px rgba(0,0,0,.45);
+}
+/* Laterais: card flutuante vertical compacto */
+#fp-bar.fp-pos-left,
+#fp-bar.fp-pos-right {
+  top: 50%; bottom: auto; transform: translateY(-50%);
+  flex-direction: column; align-items: center; gap: 10px;
+  width: 68px; padding: 14px 8px;
+  border: 1px solid rgba(255,255,255,.12); border-top: 1px solid rgba(255,255,255,.12);
+  border-radius: 20px;
+  box-shadow: 0 14px 40px rgba(0,0,0,.5);
+}
+#fp-bar.fp-pos-left  { left: 14px; right: auto; }
+#fp-bar.fp-pos-right { right: 14px; left: auto; }
+#fp-bar.fp-pos-left .fp-info,
+#fp-bar.fp-pos-right .fp-info,
+#fp-bar.fp-pos-left .fp-time,
+#fp-bar.fp-pos-right .fp-time,
+#fp-bar.fp-pos-left .fp-vol-slider,
+#fp-bar.fp-pos-right .fp-vol-slider { display: none; }
+#fp-bar.fp-pos-left .fp-controls,
+#fp-bar.fp-pos-right .fp-controls { flex-direction: column; gap: 2px; }
+#fp-bar.fp-pos-left .fp-progress,
+#fp-bar.fp-pos-right .fp-progress {
+  width: 5px; height: 88px; min-width: 0; flex: none;
+  position: relative;
+}
+#fp-bar.fp-pos-left #fp-progress-fill,
+#fp-bar.fp-pos-right #fp-progress-fill {
+  position: absolute; bottom: 0; left: 0; width: 100%;
+}
+/* Reabrir na posição certa */
+#fp-reopen.fp-pos-top    { top: 18px; bottom: auto; }
+#fp-reopen.fp-pos-left   { left: 18px; right: auto; top: 50%; transform: translateY(-50%); }
+#fp-reopen.fp-pos-right  { right: 18px; left: auto; top: 50%; transform: translateY(-50%); }
+#fp-reopen.fp-pos-left:hover,
+#fp-reopen.fp-pos-right:hover { transform: translateY(-50%) scale(1.1); }
+/* Padding do app só é necessário quando a barra está embaixo */
+body.fp-visible:not(.fp-pos-top):not(.fp-pos-left):not(.fp-pos-right) #app { padding-bottom: 66px; }
 /* Temas do player */
 #fp-bar.fp-theme-0 { --fp-accent:#7ab8ff; --fp-accent2:#a78bfa; }
 #fp-bar.fp-theme-1 { --fp-accent:#34d399; --fp-accent2:#22d3ee; }
@@ -4321,7 +4367,6 @@ body.dash-cover-on .dash-hero {
 #fp-progress-fill { height: 100%; width: 0%; border-radius: 4px; background: linear-gradient(90deg, var(--fp-accent), var(--fp-accent2)); transition: width .3s linear; }
 .fp-time { font-size: 11px; color: var(--text-secondary, #99a); font-variant-numeric: tabular-nums; flex-shrink: 0; min-width: 78px; text-align: right; }
 .fp-ico.active { color: var(--fp-accent); }
-body.fp-visible #app { padding-bottom: 66px; }
 
 /* ===== Modo transparente do app ===== */
 body.transparent-mode .glass-card,

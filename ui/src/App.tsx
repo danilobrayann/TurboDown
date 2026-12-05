@@ -23,6 +23,7 @@ import { Social } from '@/components/Social'
 import { Wallpapers } from '@/components/Wallpapers'
 import { Gemini } from '@/components/Gemini'
 import { YouTube } from '@/components/YouTube'
+import { Stream } from '@/components/Stream'
 import { PlayerBar } from '@/components/PlayerBar'
 import { LiquifyDefs } from '@/components/fx/liquify'
 import { Nuvem } from '@/components/Nuvem'
@@ -34,6 +35,7 @@ const api = (window as any).api
 const NAV = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'home', label: 'YouTube', icon: MonitorPlay },
+  { id: 'stream', label: 'Stream', icon: MonitorPlay },
   { id: 'google', label: 'Google', icon: Search },
   { id: 'wallpapers', label: 'Wallpapers', icon: Image },
   { id: 'gemini', label: 'Gemini', icon: Sparkles },
@@ -66,6 +68,7 @@ function Placeholder({ tab }: { tab: string }) {
 // senão o <webview> recarregaria a cada troca de aba.
 const BROWSER_TABS: Record<string, ComponentType> = {
   home: YouTube,
+  stream: Stream,
   google: Google,
   social: Social,
   wallpapers: Wallpapers,

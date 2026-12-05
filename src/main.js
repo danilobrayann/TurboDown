@@ -3381,6 +3381,122 @@ function initializeAutoUpdater() {
   }
 }
 
+// ─── YouTube Innertube — feed/busca sem API key ─────────────────────────────
+// Busca a API key + contexto embutidos no youtube.com (ytcfg) e chama os
+// endpoints internos /browse e /search. Retorna vídeos normalizados pro renderer.
+const YT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+let ytInnertube = null; // { key, ctx, at }
+
+function ytHttp(url, { method = 'GET', body } = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const payload = body ? Buffer.from(JSON.stringify(body)) : null;
+    const req = https.request({
+      hostname: u.hostname,
+      path: u.pathname + u.search,
+      method,
+      headers: {
+        'User-Agent': YT_UA,
+        'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8',
+        ...(payload ? { 'Content-Type': 'application/json', 'Content-Length': payload.length } : {}),
+      },
+    }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
+        catch { resolve(null); }
+      });
+    });
+    req.on('error', reject);
+    req.setTimeout(15000, () => { req.destroy(new Error('timeout')); });
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
+
+async function getInnertube() {
+  if (ytInnertube && Date.now() - ytInnertube.at < 3600e3) return ytInnertube;
+  const html = await new Promise((resolve, reject) => {
+    https.get('https://www.youtube.com', { headers: { 'User-Agent': YT_UA, 'Accept-Language': 'pt-BR,pt;q=0.9' } }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    }).on('error', reject).setTimeout(15000, function () { this.destroy(new Error('timeout')); });
+  });
+  const key = (html.match(/"INNERTUBE_API_KEY"\s*:\s*"([^"]+)"/) || [])[1];
+  const clientVersion = (html.match(/"INNERTUBE_CONTEXT_CLIENT_VERSION"\s*:\s*"([^"]+)"/) || [])[1]
+    || (html.match(/"clientVersion"\s*:\s*"([\d.]+)"/) || [])[1] || '2.20250101.00.00';
+  if (!key) throw new Error('Não foi possível obter a chave do YouTube');
+  ytInnertube = {
+    key,
+    ctx: { client: { clientName: 'WEB', clientVersion, hl: 'pt-BR', gl: 'BR' } },
+    at: Date.now(),
+  };
+  return ytInnertube;
+}
+
+// Extrai vídeos de qualquer formato de renderer do Innertube (recursivo)
+function extractVideos(node, out = [], depth = 0) {
+  if (!node || depth > 14 || out.length >= 60) return out;
+  if (Array.isArray(node)) { node.forEach((n) => extractVideos(n, out, depth + 1)); return out; }
+  if (typeof node !== 'object') return out;
+  const v = node.videoRenderer || node.compactVideoRenderer || node.playlistVideoRenderer;
+  if (v && v.videoId) {
+    const title = (v.title?.runs || []).map((r) => r.text).join('') || v.title?.simpleText || '';
+    if (title && !out.some((x) => x.id === v.videoId)) {
+      const thumbs = v.thumbnail?.thumbnails || [];
+      out.push({
+        id: v.videoId,
+        title,
+        channel: v.ownerText?.runs?.[0]?.text || v.shortBylineText?.runs?.[0]?.text || v.longBylineText?.runs?.[0]?.text || '',
+        views: v.viewCountText?.simpleText || v.shortViewCountText?.simpleText || '',
+        length: v.lengthText?.simpleText || '',
+        published: v.publishedTimeText?.simpleText || '',
+        thumb: thumbs[thumbs.length - 1]?.url || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
+      });
+    }
+  }
+  for (const k of Object.keys(node)) extractVideos(node[k], out, depth + 1);
+  return out;
+}
+
+async function ytBrowse(endpoint, extraBody = {}) {
+  const { key, ctx } = await getInnertube();
+  const data = await ytHttp(`https://www.youtube.com/youtubei/v1/${endpoint}?key=${key}`, {
+    method: 'POST',
+    body: { context: ctx, ...extraBody },
+  });
+  if (!data) throw new Error('YouTube não respondeu');
+  return extractVideos(data);
+}
+
+ipcMain.handle('yt-feed', async () => {
+  try {
+    return { success: true, videos: await ytBrowse('browse', { browseId: 'FEwhat_to_watch' }) };
+  } catch (e) {
+    return { success: false, message: e.message, videos: [] };
+  }
+});
+
+ipcMain.handle('yt-search', async (_event, query) => {
+  try {
+    const q = String(query || '').trim();
+    if (q.length < 2) return { success: true, videos: [] };
+    return { success: true, videos: await ytBrowse('search', { query: q }) };
+  } catch (e) {
+    return { success: false, message: e.message, videos: [] };
+  }
+});
+
+ipcMain.handle('yt-trending', async () => {
+  try {
+    return { success: true, videos: await ytBrowse('browse', { browseId: 'FEtrending' }) };
+  } catch (e) {
+    return { success: false, message: e.message, videos: [] };
+  }
+});
+
 ipcMain.handle('get-app-version', () => app.getVersion());
 ipcMain.handle('get-app-update-status', () => appUpdateStatus);
 ipcMain.handle('check-app-update', async () => {

@@ -110,6 +110,22 @@ export interface IpcEvents {
 // Métodos agrupados por domínio. Assinaturas seguem o preload.js;
 // payloads complexos ficam `any` até serem tipados um a um.
 
+export interface YtVideo {
+  id: string
+  title: string
+  channel: string
+  views: string
+  length: string
+  published: string
+  thumb: string
+}
+
+export interface YtFeedResult {
+  success: boolean
+  videos: YtVideo[]
+  message?: string
+}
+
 export interface AppIconVariant {
   variantId: string
   variants: { id: string; name: string; color: string; glow: string }[]
@@ -149,6 +165,11 @@ export interface Api {
   pauseDownload(id: string): Promise<boolean>
   cancelDownload(id: string): Promise<any>
   inspectPlaylist(url: string): Promise<any>
+
+  // YouTube feed/busca (Innertube)
+  ytFeed(): Promise<YtFeedResult>
+  ytSearch(query: string): Promise<YtFeedResult>
+  ytTrending(): Promise<YtFeedResult>
 
   // Arquivos / pastas
   openFile(path: string): Promise<any>

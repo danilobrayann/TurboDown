@@ -25,12 +25,14 @@ import { StudioYouTube } from './YouTube'
 import { StudioDownloads } from './Downloads'
 import { StudioSettings } from './Settings'
 import { StudioSocial, StudioWallpapers, StudioGemini } from './WebSites'
+import { Stream } from '@/components/Stream'
 
 const api = (window as any).api
 
 const NAV = [
   { id: 'dashboard', label: 'Dashboard', icon: MuiDashboard },
   { id: 'home', label: 'YouTube', icon: MuiTv },
+  { id: 'stream', label: 'Stream', icon: MuiTv },
   { id: 'google', label: 'Google', icon: MuiSearch },
   { id: 'wallpapers', label: 'Wallpapers', icon: MuiImage },
   { id: 'gemini', label: 'Gemini', icon: MuiSparkles },
@@ -44,6 +46,7 @@ const NAV = [
 const PAGES: Record<string, ComponentType<any>> = {
   dashboard: StudioDashboard,
   home: StudioYouTube,
+  stream: Stream,
   google: Google, // módulo complexo — migração gradual
   wallpapers: StudioWallpapers,
   gemini: StudioGemini,
@@ -54,7 +57,7 @@ const PAGES: Record<string, ComponentType<any>> = {
 }
 
 // Páginas que gerenciam o próprio scroll (webviews/Nuvem/Google)
-const WEB_PAGES = new Set(['home', 'google', 'social', 'wallpapers', 'gemini', 'nuvem'])
+const WEB_PAGES = new Set(['home', 'stream', 'google', 'social', 'wallpapers', 'gemini', 'nuvem'])
 
 // Interface Studio — navegação via SpeedDial (FAB) flutuante, telas MUI do zero
 export default function Studio() {

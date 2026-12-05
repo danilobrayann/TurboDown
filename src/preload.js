@@ -33,6 +33,11 @@ window.api = {
   cancelDownload: (id) => ipcRenderer.invoke('cancel-download', id),
   inspectPlaylist: (url) => ipcRenderer.invoke('inspect-playlist', url),
 
+  // YouTube feed/busca (Innertube)
+  ytFeed: () => ipcRenderer.invoke('yt-feed'),
+  ytSearch: (query) => ipcRenderer.invoke('yt-search', query),
+  ytTrending: () => ipcRenderer.invoke('yt-trending'),
+
   // Open file/folder
   openFile:   (p) => ipcRenderer.invoke('open-file', p),
   openFolder: (p) => ipcRenderer.invoke('open-folder', p),

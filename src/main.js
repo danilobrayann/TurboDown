@@ -377,38 +377,30 @@ async function backupTelegramIndex() {
 
 ipcMain.handle('telegram-backup-index', () => backupTelegramIndex());
 
-ipcMain.handle('telegram-download-file', async (_event, id) => {
-  const entry = getTelegramFiles().find(f => f.id === id);
-  if (!entry) return { success: false, message: 'Arquivo não encontrado' };
-  const bot = ensureTelegramBot();
-  if (!bot) return { success: false, message: 'Bot não conectado' };
-
+// Baixa uma entrada da nuvem direto pra um caminho de destino (sem diálogo).
+// Usado tanto pelo download unitário quanto pelo download em massa.
+async function downloadTelegramEntryTo(entry, bot, destPath) {
+  const { Readable } = require('stream');
   // Arquivo fatiado: baixa todas as partes e remonta num arquivo só (streaming)
   if (entry.isSplit && Array.isArray(entry.parts) && entry.parts.length > 1) {
-    const save = await dialog.showSaveDialog(mainWindow, {
-      title: 'Salvar arquivo da nuvem',
-      defaultPath: path.join(app.getPath('downloads'), entry.fileName)
-    });
-    if (save.canceled || !save.filePath) return { success: false, canceled: true };
-    const { Readable } = require('stream');
-    const ws = fs.createWriteStream(save.filePath);
+    const ws = fs.createWriteStream(destPath);
     try {
       for (let i = 0; i < entry.parts.length; i++) {
         const pt = entry.parts[i];
-        if (!pt.fileId) return { success: false, message: `Parte ${i + 1} sem file_id` };
+        if (!pt.fileId) { ws.destroy(); return { success: false, message: `Parte ${i + 1} sem file_id` }; }
         const info = await bot.getFile(pt.fileId);
-        if (!info || !info.file_path) return { success: false, message: `Parte ${i + 1} indisponível` };
+        if (!info || !info.file_path) { ws.destroy(); return { success: false, message: `Parte ${i + 1} indisponível` }; }
         const res = await fetch(bot.fileDownloadUrl(info.file_path));
-        if (!res.ok || !res.body) return { success: false, message: `Falha ao baixar parte ${i + 1}` };
+        if (!res.ok || !res.body) { ws.destroy(); return { success: false, message: `Falha ao baixar parte ${i + 1}` }; }
         const rs = Readable.fromWeb(res.body);
         for await (const chunk of rs) {
           if (!ws.write(chunk)) await new Promise(r => ws.once('drain', r));
         }
       }
       await new Promise((res, rej) => { ws.end(); ws.on('finish', res); ws.on('error', rej); });
-      return { success: true, path: save.filePath, parts: entry.parts.length };
+      return { success: true, path: destPath, parts: entry.parts.length };
     } catch (e) {
-      try { ws.destroy(); fs.unlinkSync(save.filePath); } catch (e2) {}
+      try { ws.destroy(); fs.unlinkSync(destPath); } catch (e2) {}
       return { success: false, message: e.message };
     }
   }
@@ -438,15 +430,8 @@ ipcMain.handle('telegram-download-file', async (_event, id) => {
           return { success: false, message: `Erro na parte ${s.p.num}: ${e.message}` };
         }
       }
-      const merged = Buffer.concat(chunks);
-      const finalName = `${partInfo.stem}${partInfo.ext}`;
-      const save = await dialog.showSaveDialog(mainWindow, {
-        title: 'Salvar arquivo remontado',
-        defaultPath: path.join(app.getPath('downloads'), finalName)
-      });
-      if (save.canceled || !save.filePath) return { success: false, canceled: true };
-      fs.writeFileSync(save.filePath, merged);
-      return { success: true, path: save.filePath, parts: siblings.length };
+      fs.writeFileSync(destPath, Buffer.concat(chunks));
+      return { success: true, path: destPath, parts: siblings.length };
     }
   }
 
@@ -456,13 +441,112 @@ ipcMain.handle('telegram-download-file', async (_event, id) => {
     const res = await fetch(bot.fileDownloadUrl(info.file_path));
     if (!res.ok) return { success: false, message: `Falha no download (${res.status})` };
     const buffer = Buffer.from(await res.arrayBuffer());
-    const save = await dialog.showSaveDialog(mainWindow, {
-      title: 'Salvar arquivo da nuvem',
-      defaultPath: path.join(app.getPath('downloads'), entry.fileName)
-    });
-    if (save.canceled || !save.filePath) return { success: false, canceled: true };
-    fs.writeFileSync(save.filePath, buffer);
-    return { success: true, path: save.filePath };
+    fs.writeFileSync(destPath, buffer);
+    return { success: true, path: destPath };
+  } catch (e) {
+    return { success: false, message: e.message };
+  }
+}
+
+ipcMain.handle('telegram-download-file', async (_event, id) => {
+  const entry = getTelegramFiles().find(f => f.id === id);
+  if (!entry) return { success: false, message: 'Arquivo não encontrado' };
+  const bot = ensureTelegramBot();
+  if (!bot) return { success: false, message: 'Bot não conectado' };
+
+  const save = await dialog.showSaveDialog(mainWindow, {
+    title: 'Salvar arquivo da nuvem',
+    defaultPath: path.join(app.getPath('downloads'), entry.fileName)
+  });
+  if (save.canceled || !save.filePath) return { success: false, canceled: true };
+  return downloadTelegramEntryTo(entry, bot, save.filePath);
+});
+
+// Download em massa: escolhe UMA pasta e baixa todos os ids selecionados
+ipcMain.handle('telegram-download-files', async (_event, ids) => {
+  const list = Array.isArray(ids) ? ids.slice(0, 200) : [];
+  if (!list.length) return { success: false, message: 'Nenhum arquivo selecionado' };
+  const bot = ensureTelegramBot();
+  if (!bot) return { success: false, message: 'Bot não conectado' };
+  const dir = await dialog.showOpenDialog(mainWindow, {
+    title: 'Escolha a pasta de destino',
+    defaultPath: app.getPath('downloads'),
+    properties: ['openDirectory', 'createDirectory']
+  });
+  if (dir.canceled || !dir.filePaths[0]) return { success: false, canceled: true };
+  const destDir = dir.filePaths[0];
+  const files = getTelegramFiles();
+  // Dedup de partes: só baixa o primeiro .partNNN de cada grupo (a mesclagem
+  // pega todas as irmãs de uma vez)
+  const partGroups = new Map();
+  for (const f of files) {
+    const p = parsePartName(f.fileName);
+    if (p) {
+      const k = `${f.folder || ''}|${p.stem}|${p.ext}`;
+      if (!partGroups.has(k) || p.num < partGroups.get(k)) partGroups.set(k, p.num);
+    }
+  }
+  const results = [];
+  let done = 0, failed = 0;
+  for (const id of list) {
+    const entry = files.find(f => f.id === id);
+    if (!entry) { failed++; continue; }
+    const pn = parsePartName(entry.fileName);
+    if (pn) {
+      const k = `${entry.folder || ''}|${pn.stem}|${pn.ext}`;
+      const min = partGroups.get(k);
+      // Pula partes que não são a primeira do grupo (evita duplicar a mesclagem)
+      const siblings = files.filter(x => {
+        const p2 = parsePartName(x.fileName);
+        return p2 && p2.stem === pn.stem && p2.ext === pn.ext && (x.folder || '') === (entry.folder || '');
+      });
+      if (siblings.length > 1 && pn.num !== min) continue;
+    }
+    // Nome de destino: partes mescladas viram stem+ext
+    let destName = entry.fileName;
+    if (pn && files.filter(x => { const p2 = parsePartName(x.fileName); return p2 && p2.stem === pn.stem && p2.ext === pn.ext && (x.folder || '') === (entry.folder || ''); }).length > 1) {
+      destName = `${pn.stem}${pn.ext}`;
+    }
+    let dest = path.join(destDir, destName);
+    // Evita sobrescrever: nome (1), nome (2)...
+    if (fs.existsSync(dest)) {
+      const ext = path.extname(destName), stem = destName.slice(0, destName.length - ext.length);
+      let n = 1;
+      while (fs.existsSync(path.join(destDir, `${stem} (${n})${ext}`))) n++;
+      dest = path.join(destDir, `${stem} (${n})${ext}`);
+    }
+    const r = await downloadTelegramEntryTo(entry, bot, dest);
+    if (r.success) done++; else { failed++; results.push(`${entry.fileName}: ${r.message || 'falha'}`); }
+    // Progresso pro renderer
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('telegram-download-progress', { done: done + failed, total: list.length, fileName: entry.fileName });
+    }
+  }
+  return { success: failed === 0, done, failed, dir: destDir, errors: results.slice(0, 10) };
+});
+
+// Envia uma cópia do arquivo pro chat PRIVADO do dono (não pro grupo da nuvem)
+ipcMain.handle('telegram-send-private', async (_event, id) => {
+  const entry = getTelegramFiles().find(f => f.id === id);
+  if (!entry) return { success: false, message: 'Arquivo não encontrado' };
+  const bot = ensureTelegramBot();
+  if (!bot) return { success: false, message: 'Bot não conectado' };
+  const ownerId = store.get('telegram.ownerChatId', '');
+  if (!ownerId) return { success: false, message: 'Chat privado não identificado — envie /start pro bot no privado uma vez' };
+  const caption = `📤 ${entry.title || entry.fileName}${entry.folder ? `\n📁 ${entry.folder}` : ''}`;
+  try {
+    // Arquivo fatiado: manda as partes (o dono remonta se precisar)
+    if (entry.isSplit && Array.isArray(entry.parts) && entry.parts.length > 1) {
+      for (const pt of entry.parts) {
+        if (!pt.fileId) continue;
+        await bot.sendDocument(ownerId, pt.fileId, { caption: `${caption} (parte)`, filename: pt.fileName });
+      }
+      return { success: true };
+    }
+    if (!entry.fileId) return { success: false, message: 'Arquivo sem file_id — reenvie-o' };
+    // Partes .partNNN: manda cada uma (são entradas separadas no índice)
+    await bot.sendDocument(ownerId, entry.fileId, { caption, filename: entry.fileName });
+    return { success: true };
   } catch (e) {
     return { success: false, message: e.message };
   }
@@ -1076,6 +1160,25 @@ function enqueueTelegramUpload(task) {
   return p;
 }
 
+// Extrai 1 frame de vídeo como thumbnail (jpg ~320px) pra enviar junto no Telegram
+async function makeVideoThumb(uploadPath, mediaType, isZip, sizeBytes) {
+  if (mediaType !== 'video' || isZip || sizeBytes > 50 * 1024 * 1024) return null;
+  const ff = getFfmpegPath();
+  if (!ff || !fs.existsSync(ff)) return null;
+  const t = path.join(os.tmpdir(), `tdthumb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.jpg`);
+  const ok = await new Promise((resolve) => {
+    let done = false;
+    const fin = (v) => { if (!done) { done = true; resolve(v); } };
+    try {
+      const ps = spawn(ff, ['-y', '-ss', '00:00:01', '-i', uploadPath, '-frames:v', '1', '-vf', 'scale=320:-1', '-q:v', '4', t], { windowsHide: true });
+      ps.on('close', (c) => fin(c === 0 && fs.existsSync(t)));
+      ps.on('error', () => fin(false));
+      setTimeout(() => { try { ps.kill(); } catch (_) {} fin(false); }, 20000);
+    } catch (_) { fin(false); }
+  });
+  return ok ? t : null;
+}
+
 async function uploadToTelegram(filePath, title, mediaType = 'document', downloadId = null, opts = {}) {
   return enqueueTelegramUpload(() => doTelegramUpload(filePath, title, mediaType, downloadId, opts));
 }
@@ -1274,6 +1377,9 @@ async function doTelegramUpload(filePath, title, mediaType = 'document', downloa
     const options = {
       caption: (opts.folder ? `[${opts.folder}] ` : '') + captionBase,
       filename: uploadName,
+      // Thumbnail de vídeo: extrai 1 frame com ffmpeg (só <50MB — acima disso
+      // o seek demora demais e o ganho visual não compensa)
+      thumb: await makeVideoThumb(uploadPath, mediaType, tempZip, stats.size),
       onProgress: (() => {
         let lastSent = 0, lastPct = -1;
         return (loaded, totalBytes) => {
@@ -1318,6 +1424,7 @@ async function doTelegramUpload(filePath, title, mediaType = 'document', downloa
       sent = await sendByType();
     }
     if (tempZip) { try { fs.unlinkSync(tempZip); } catch (e) {} }
+    if (options.thumb) { try { fs.unlinkSync(options.thumb); } catch (e) {} }
 
     // Registra no índice local da nuvem (permite listar/deletar/baixar depois)
     recordTelegramFile({
@@ -1435,6 +1542,10 @@ ipcMain.handle('start-telegram-wait', async () => {
   if (!telegramBot._tdStartRegistered) {
     telegramBot._tdStartRegistered = true;
     telegramBot.onText(/\/start/, (msg) => {
+      // Sempre registra o chat privado do dono (pra "enviar pra mim" quando a nuvem é grupo)
+      if ((msg.chat.type || 'private') === 'private' && msg.chat.id) {
+        store.set('telegram.ownerChatId', String(msg.chat.id));
+      }
       if (!telegramWaitingForStart) return;
     const chatType = msg.chat.type || 'private';
     const isGroup = chatType === 'group' || chatType === 'supergroup';
@@ -1446,6 +1557,8 @@ ipcMain.handle('start-telegram-wait', async () => {
     }
     store.set('telegram.chatId', telegramChatId);
     store.set('telegram.chatType', chatType);
+    // Guarda o chat privado do dono pra "enviar pra mim" mesmo quando a nuvem é grupo
+    if (chatType === 'private') store.set('telegram.ownerChatId', telegramChatId);
     const locationText = isGroup ? 'grupo' : 'conversa privada';
     bot.sendMessage(telegramChatId, `✅ TurboDown conectado! Seus downloads serão salvos nesta ${locationText} automaticamente.`);
     if (mainWindow && !mainWindow.isDestroyed()) {

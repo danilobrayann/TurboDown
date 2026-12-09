@@ -103,6 +103,8 @@ window.api = {
   telegramGetFiles: () => ipcRenderer.invoke('telegram-get-files'),
   telegramClearIndex: () => ipcRenderer.invoke('telegram-clear-index'),
   telegramDownloadFile: (id) => ipcRenderer.invoke('telegram-download-file', id),
+  telegramDownloadFiles: (ids) => ipcRenderer.invoke('telegram-download-files', ids),
+  telegramSendPrivate: (id) => ipcRenderer.invoke('telegram-send-private', id),
   telegramGetFolders: () => ipcRenderer.invoke('telegram-get-folders'),
   telegramCreateFolder: (name) => ipcRenderer.invoke('telegram-create-folder', name),
   telegramMoveFile: (id, folder) => ipcRenderer.invoke('telegram-move-file', { id, folder }),
@@ -146,7 +148,8 @@ window.api = {
       'telegram-login-success',
       'telegram-login-timeout',
       'telegram-upload-event',
-      'telegram-files-changed'
+      'telegram-files-changed',
+      'telegram-download-progress'
     ];
     if (allowedChannels.includes(channel)) {
       ipcRenderer.on(channel, (event, ...args) => callback(...args));

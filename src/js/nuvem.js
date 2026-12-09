@@ -255,8 +255,17 @@ function setTgView(v) {
   renderTelegramFiles();
 }
 let tgTypeFilter = '';
+let tgDateFilter = 0; // dias — 0 = qualquer data
 let tgFolderSort = 'name';
 const tgSelected = new Set();
+let tgLastFiles = []; // últimos arquivos renderizados (atalhos de teclado)
+// Pastas fixadas no topo — persistidas em localStorage
+function tgGetPins() {
+  try { return JSON.parse(localStorage.getItem('td-tg-pins') || '[]'); } catch (e) { return []; }
+}
+function tgSetPins(pins) {
+  try { localStorage.setItem('td-tg-pins', JSON.stringify(pins)); } catch (e) {}
+}
 const TG_FOLDER_COLORS = ['#3b82f6','#8b5cf6','#ec4899','#ef4444','#f97316','#eab308','#22c55e','#14b8a6','#06b6d4','#64748b'];
 const TG_FOLDER_EMOJIS = ['📁','🎵','🎬','🖼️','📄','🗜️','📚','💼','🎮','❤️','⭐','🗂️'];
 
@@ -498,7 +507,10 @@ async function renderTelegramFiles() {
       };
       const fSort = document.getElementById('tg-folders-sort')?.value || tgFolderSort;
       tgFolderSort = fSort;
+      const pins = tgGetPins();
       [...children].sort((a, b) => {
+        const pa = pins.includes(a), pb = pins.includes(b);
+        if (pa !== pb) return pa ? -1 : 1;
         if (fSort === 'size') return folderStats(b).size - folderStats(a).size;
         if (fSort === 'count') return folderStats(b).count - folderStats(a).count;
         if (fSort === 'recent') return folderStats(b).recent - folderStats(a).recent;
@@ -514,9 +526,15 @@ async function renderTelegramFiles() {
           mkAct('✎', 'Renomear', async () => { const nn = await tdPrompt('Novo nome:', seg); if (nn && nn.trim()) { await api.telegramRenameFolder(cp, cp.slice(0, cp.length - seg.length) + nn.trim()); renderTelegramFiles(); } }),
           mkAct('🎨', 'Estilo (cor/ícone)', () => showFolderStylePicker(cp, icon)),
           mkAct(favs.folders.includes(cp) ? '★' : '☆', 'Favoritar', async () => { await api.telegramToggleFavorite('folder', cp); renderTelegramFiles(); }),
+          mkAct(pins.includes(cp) ? '📌' : '📍', pins.includes(cp) ? 'Desafixar do topo' : 'Fixar no topo', async () => {
+            const p2 = tgGetPins();
+            const i = p2.indexOf(cp);
+            if (i >= 0) p2.splice(i, 1); else p2.push(cp);
+            tgSetPins(p2); renderTelegramFiles();
+          }),
           mkAct('🗑', 'Excluir pasta', async () => { if (confirm(`Excluir "${cp}" e todos os arquivos?`)) { await api.telegramDeleteFolder(cp); if (tgFolderPath.startsWith(cp)) tgFolderPath = ''; renderTelegramFiles(); } })
         );
-        foldersBar.appendChild(mkCard(icon, seg, `${countUnder(cp)} itens`, cp, `Pasta: ${cp}`, acts, true));
+        foldersBar.appendChild(mkCard(icon, (pins.includes(cp) ? '📌 ' : '') + seg, `${countUnder(cp)} itens`, cp, `Pasta: ${cp}`, acts, true));
       });
       const trashCount = allFiles.filter(f => f.trashDate).length;
       // Favoritos
@@ -603,6 +621,11 @@ async function renderTelegramFiles() {
         if (tgTypeFilter === 'doc') return !ALL.includes(e);
         return true;
       });
+    }
+    // Filtro por data (combinado com tipo/busca)
+    if (tgDateFilter > 0) {
+      const cutoff = Date.now() - tgDateFilter * 24 * 60 * 60 * 1000;
+      files = files.filter(f => f.date && new Date(f.date).getTime() >= cutoff);
     }
     const sort = document.getElementById('tg-sort')?.value || 'date';
     files.sort((a, b) => {
@@ -692,6 +715,15 @@ async function renderTelegramFiles() {
             alert('Links públicos só funcionam quando os arquivos estão em um GRUPO do Telegram.\nPara compartilhar, mova os arquivos para uma pasta e envie /start no grupo do bot.');
           }
         };
+        const priv = document.createElement('button');
+        priv.className = 'btn-ghost btn-xs'; priv.textContent = '📨'; priv.title = 'Enviar cópia pro meu privado';
+        priv.onclick = async () => {
+          priv.disabled = true;
+          const r = await api.telegramSendPrivate(f.id);
+          priv.disabled = false;
+          if (r && r.success) alert('Enviado pro seu privado no Telegram! 📱');
+          else alert(r && r.message || 'Falha ao enviar');
+        };
         // Botão de preview explícito para arquivos de mídia
         if (previewKindOf(f.fileName)) {
           const pv = document.createElement('button');
@@ -699,7 +731,7 @@ async function renderTelegramFiles() {
           pv.onclick = (e) => { e.stopPropagation(); showTelegramPreview(f).catch(err => alert('Erro no preview: ' + (err && err.message || err))); };
           acts.appendChild(pv);
         }
-        acts.append(dl, fav, share, del);
+        acts.append(dl, fav, share, priv, del);
       }
       // Clique em qualquer lugar da linha (fora botões/checkbox) abre o preview de mídia
       if (previewKindOf(f.fileName)) {
@@ -713,12 +745,36 @@ async function renderTelegramFiles() {
       telegramFilesList.appendChild(row);
     });
     telegramCloudLabel.textContent = `${files.length} arquivo(s) • ${formatBytes(totalSize)} ${tgView === 'trash' ? 'na lixeira' : 'na nuvem'}`;
-    // Armazenamento real usado na nuvem
+    tgLastFiles = files;
+    // Armazenamento real usado na nuvem — com breakdown por pasta e maiores arquivos
     const storageBar = document.getElementById('tg-storage-bar');
     if (storageBar) {
-      const usedAll = allFiles.filter(f => !f.trashDate).reduce((a, f) => a + (f.size || 0), 0);
-      const cloudCount = allFiles.filter(f => !f.trashDate).length;
-      storageBar.innerHTML = `<div class="tg-storage-head"><span>☁️ Armazenamento</span><span>${formatBytes(usedAll)}</span></div><div class="tg-storage-sub">${cloudCount} arquivo(s) na nuvem • sem limite fixo</div>`;
+      const active = allFiles.filter(f => !f.trashDate);
+      const usedAll = active.reduce((a, f) => a + (f.size || 0), 0);
+      const cloudCount = active.length;
+      // Breakdown por pasta (top 5)
+      const byFolder = new Map();
+      active.forEach(f => {
+        const fp = f.folder || '(sem pasta)';
+        const cur = byFolder.get(fp) || { size: 0, count: 0 };
+        cur.size += f.size || 0; cur.count++;
+        byFolder.set(fp, cur);
+      });
+      const topFolders = [...byFolder.entries()].sort((a, b) => b[1].size - a[1].size).slice(0, 5);
+      const maxFolder = topFolders.length ? topFolders[0][1].size : 1;
+      const folderRows = topFolders.map(([fp, st]) =>
+        `<div class="tg-stat-row"><span class="tg-stat-name" title="${fp}">${fp}</span><span class="tg-stat-bar"><i style="width:${Math.max(4, Math.round(st.size / maxFolder * 100))}%"></i></span><span class="tg-stat-val">${formatBytes(st.size)} · ${st.count}</span></div>`
+      ).join('');
+      // Maiores arquivos (top 5)
+      const topFiles = [...active].sort((a, b) => (b.size || 0) - (a.size || 0)).slice(0, 5);
+      const fileRows = topFiles.map(f =>
+        `<div class="tg-stat-row"><span class="tg-stat-name" title="${f.fileName}">📄 ${f.fileName}</span><span class="tg-stat-val">${formatBytes(f.size)}</span></div>`
+      ).join('');
+      storageBar.innerHTML = `
+        <div class="tg-storage-head"><span>☁️ Armazenamento</span><span>${formatBytes(usedAll)}</span></div>
+        <div class="tg-storage-sub">${cloudCount} arquivo(s) na nuvem • sem limite fixo</div>
+        ${folderRows ? `<div class="tg-stat-section"><div class="tg-stat-title">Por pasta</div>${folderRows}</div>` : ''}
+        ${fileRows ? `<div class="tg-stat-section"><div class="tg-stat-title">Maiores arquivos</div>${fileRows}</div>` : ''}`;
     }
     updateTgBulkBar();
   } catch (e) {}
@@ -752,10 +808,40 @@ function updateTgBulkBar() {
     for (const id of [...tgSelected]) await api.telegramDeleteFile(id);
     tgSelected.clear(); renderTelegramFiles();
   };
+  const dlBtn = document.createElement('button');
+  dlBtn.className = 'btn-secondary btn-xs'; dlBtn.textContent = '⬇ Baixar';
+  dlBtn.onclick = async () => {
+    dlBtn.disabled = true; dlBtn.textContent = '⏳ Baixando...';
+    const onProg = (p) => { if (p && p.total) dlBtn.textContent = `⏳ ${p.done}/${p.total}`; };
+    api.on?.('telegram-download-progress', onProg);
+    try {
+      const r = await api.telegramDownloadFiles([...tgSelected]);
+      if (r && r.canceled) return;
+      if (r && r.done !== undefined) {
+        alert(`${r.done} arquivo(s) baixado(s)${r.failed ? `, ${r.failed} falha(s)` : ''} em:\n${r.dir}`);
+        if (r.errors && r.errors.length) alert('Erros:\n' + r.errors.join('\n'));
+      } else alert(r && r.message || 'Falha no download em massa');
+    } finally {
+      api.off?.('telegram-download-progress', onProg);
+      dlBtn.disabled = false; dlBtn.textContent = '⬇ Baixar';
+    }
+  };
+  const privBtn = document.createElement('button');
+  privBtn.className = 'btn-secondary btn-xs'; privBtn.textContent = '📨 Enviar p/ mim';
+  privBtn.onclick = async () => {
+    privBtn.disabled = true;
+    let ok = 0, fail = 0;
+    for (const id of [...tgSelected]) {
+      const r = await api.telegramSendPrivate(id);
+      if (r && r.success) ok++; else fail++;
+    }
+    privBtn.disabled = false;
+    alert(`${ok} enviado(s) pro seu privado${fail ? `, ${fail} falha(s)` : ''}`);
+  };
   const clrBtn = document.createElement('button');
   clrBtn.className = 'btn-ghost btn-xs'; clrBtn.textContent = '✕';
   clrBtn.onclick = () => { tgSelected.clear(); renderTelegramFiles(); };
-  bar.append(cnt, mvBtn, delBtn, clrBtn);
+  bar.append(cnt, dlBtn, privBtn, mvBtn, delBtn, clrBtn);
 }
 
 if (btnTelegramUploadFile) {
@@ -872,6 +958,8 @@ if (tgSearch) tgSearch.addEventListener('input', renderTelegramFiles);
 if (tgSort) tgSort.addEventListener('change', renderTelegramFiles);
 const tgType = document.getElementById('tg-type');
 if (tgType) tgType.addEventListener('change', () => { tgTypeFilter = tgType.value; renderTelegramFiles(); });
+const tgDate = document.getElementById('tg-date');
+if (tgDate) tgDate.addEventListener('change', () => { tgDateFilter = parseInt(tgDate.value, 10) || 0; renderTelegramFiles(); });
 if (btnTelegramClearIndex) {
   btnTelegramClearIndex.addEventListener('click', async () => {
     if (!confirm('Limpar o índice local? Os arquivos continuam no Telegram, mas saem desta lista.')) return;
@@ -894,6 +982,29 @@ document.getElementById('btn-tg-backup-index')?.addEventListener('click', async 
 });
 document.getElementById('btn-tg-settings')?.addEventListener('click', () => {
   document.getElementById('tg-config-modal')?.classList.remove('hidden');
+});
+
+// Atalhos de teclado na aba Nuvem: Ctrl+A seleciona tudo, Delete manda pra lixeira, Esc limpa
+function tgNuvemTabActive() {
+  const tab = document.getElementById('tab-nuvem');
+  return !!(tab && (tab.classList.contains('active') || tab.style.display !== 'none'));
+}
+document.addEventListener('keydown', async (e) => {
+  if (!tgNuvemTabActive()) return;
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'select' || tag === 'textarea' || e.target.isContentEditable) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && tgView !== 'trash') {
+    e.preventDefault();
+    tgLastFiles.forEach(f => tgSelected.add(f.id));
+    renderTelegramFiles();
+  } else if (e.key === 'Delete' && tgSelected.size && tgView !== 'trash') {
+    e.preventDefault();
+    if (!confirm(`Mover ${tgSelected.size} arquivo(s) para a lixeira?`)) return;
+    for (const id of [...tgSelected]) await api.telegramDeleteFile(id);
+    tgSelected.clear(); renderTelegramFiles();
+  } else if (e.key === 'Escape' && tgSelected.size) {
+    tgSelected.clear(); renderTelegramFiles();
+  }
 });
 
 api.on?.('telegram-files-changed', () => renderTelegramFiles());

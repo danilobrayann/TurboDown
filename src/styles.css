@@ -4208,6 +4208,15 @@ body[data-theme="light"] ::-webkit-scrollbar-thumb,
 .tg-storage-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #4a9eff, #8b5cf6, #22c55e); transition: width .4s; }
 .tg-storage-sub { font-size: 10px; color: var(--text-secondary, #889); margin-top: 4px; }
 
+/* Stats detalhadas da nuvem */
+.tg-stat-section { margin-top: 10px; }
+.tg-stat-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--text-secondary, #889); margin-bottom: 6px; }
+.tg-stat-row { display: flex; align-items: center; gap: 8px; font-size: 11px; padding: 3px 0; }
+.tg-stat-name { flex: 0 0 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text, #ddd); }
+.tg-stat-bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; }
+.tg-stat-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent, #4a9eff), #8b5cf6); }
+.tg-stat-val { flex: 0 0 auto; font-size: 10px; color: var(--text-secondary, #889); white-space: nowrap; }
+
 /* ===== Dashboard (Início) ===== */
 .dash-wrap { position: relative; max-width: 1100px; margin: 0 auto; padding: 24px 20px; display: flex; flex-direction: column; gap: 18px; }
 .dash-wrap > *:not(.dash-hero-cover) { position: relative; z-index: 1; }

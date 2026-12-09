@@ -4139,6 +4139,19 @@ body[data-theme="light"] ::-webkit-scrollbar-thumb,
 
 .tg-style-title { font-weight: 600; font-size: 14px; margin-bottom: 14px; }
 
+/* Picker de destino "Enviar cópia" */
+.tg-send-picker { min-width: 300px; max-width: 380px; }
+.tg-send-dest {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 10px 12px; margin-bottom: 6px;
+  background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 10px; color: var(--text, #eee); font-size: 13px;
+  cursor: pointer; text-align: left; transition: background .15s, border-color .15s;
+}
+.tg-send-dest:hover { background: rgba(255,255,255,0.1); border-color: var(--accent, #4a9eff); }
+.tg-send-ico { font-size: 18px; }
+.tg-send-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .tg-style-colors { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
 
 .tg-color-dot {

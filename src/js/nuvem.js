@@ -308,6 +308,40 @@ function showFolderStylePicker(folderPath, currentIcon) {
   document.body.appendChild(ov);
 }
 
+// Picker de destino do "Enviar cópia" — lista chats que o bot conhece
+async function showTgSendPicker(fileIds) {
+  const res = await api.telegramGetChats();
+  const chats = (res && res.chats) || [];
+  const ov = document.createElement('div');
+  ov.className = 'tg-style-overlay';
+  const box = document.createElement('div');
+  box.className = 'tg-style-box tg-send-picker';
+  box.innerHTML = `<div class="tg-style-title">📨 Enviar cópia de ${fileIds.length} arquivo(s) para:</div>`;
+  if (!chats.length) {
+    box.innerHTML += `<div class="maintenance-message" style="margin:8px 0">Nenhum destino conhecido ainda.<br/>Mande /start pro bot no privado ou /grupo Nome dentro do grupo.</div>`;
+  }
+  chats.forEach(c => {
+    const ico = c.type === 'private' ? '👤' : '👥';
+    const b = document.createElement('button');
+    b.className = 'tg-send-dest';
+    b.innerHTML = `<span class="tg-send-ico">${ico}</span><span class="tg-send-name"></span>`;
+    b.querySelector('.tg-send-name').textContent = c.title || c.id;
+    b.onclick = async () => {
+      ov.remove();
+      let ok = 0, fail = 0;
+      for (const id of fileIds) {
+        const r = await api.telegramSendCopy(id, c.id);
+        if (r && r.success) ok++; else fail++;
+      }
+      alert(`${ok} cópia(s) enviada(s) para "${c.title || c.id}"${fail ? `, ${fail} falha(s)` : ''}`);
+    };
+    box.appendChild(b);
+  });
+  ov.appendChild(box);
+  ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
+  document.body.appendChild(ov);
+}
+
 // ── Previewer de mídia da nuvem (galeria de imagens + playlist de áudio/vídeo) ──
 const PREVIEW_IMG_EXT = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.svg', '.avif'];
 const PREVIEW_AUD_EXT = ['.mp3', '.m4a', '.ogg', '.opus', '.wav', '.flac', '.aac'];
@@ -601,7 +635,7 @@ async function renderTelegramFiles() {
     } else if (tgView === 'backups') {
       files = allFiles.filter(f => !f.trashDate && f.source === 'watch');
     } else if (q) {
-      files = allFiles.filter(f => !f.trashDate && ((f.fileName || '').toLowerCase().includes(q) || (f.title || '').toLowerCase().includes(q)));
+      files = allFiles.filter(f => !f.trashDate && ((f.fileName || '').toLowerCase().includes(q) || (f.title || '').toLowerCase().includes(q) || (f.chatTitle || '').toLowerCase().includes(q)));
     } else {
       files = allFiles.filter(f => !f.trashDate && (f.folder || '') === tgFolderPath);
     }
@@ -679,7 +713,7 @@ async function renderTelegramFiles() {
       name.addEventListener('click', (e) => { e.stopPropagation(); showTelegramPreview(f).catch(err => alert('Erro no preview: ' + (err && err.message || err))); });
       const meta = document.createElement('div');
       meta.className = 'telegram-file-meta';
-      const srcLabel = f.source === 'download' ? 'Download' : f.source === 'watch' ? 'Pasta vigiada' : 'Manual';
+      const srcLabel = f.source === 'download' ? 'Download' : f.source === 'watch' ? 'Pasta vigiada' : f.source === 'chat' ? `💬 ${f.chatTitle || 'chat'}` : 'Manual';
       const folderLabel = f.folder && !q ? '' : (f.folder ? ` • 📁 ${f.folder}` : '');
       meta.textContent = `${formatBytes(f.size)} • ${new Date(f.date).toLocaleDateString('pt-BR')} • ${srcLabel}${folderLabel}`;
       info.append(name, meta);
@@ -716,14 +750,8 @@ async function renderTelegramFiles() {
           }
         };
         const priv = document.createElement('button');
-        priv.className = 'btn-ghost btn-xs'; priv.textContent = '📨'; priv.title = 'Enviar cópia pro meu privado';
-        priv.onclick = async () => {
-          priv.disabled = true;
-          const r = await api.telegramSendPrivate(f.id);
-          priv.disabled = false;
-          if (r && r.success) alert('Enviado pro seu privado no Telegram! 📱');
-          else alert(r && r.message || 'Falha ao enviar');
-        };
+        priv.className = 'btn-ghost btn-xs'; priv.textContent = '📨'; priv.title = 'Enviar cópia pra um destino';
+        priv.onclick = (e) => { e.stopPropagation(); showTgSendPicker([f.id]); };
         // Botão de preview explícito para arquivos de mídia
         if (previewKindOf(f.fileName)) {
           const pv = document.createElement('button');
@@ -827,17 +855,8 @@ function updateTgBulkBar() {
     }
   };
   const privBtn = document.createElement('button');
-  privBtn.className = 'btn-secondary btn-xs'; privBtn.textContent = '📨 Enviar p/ mim';
-  privBtn.onclick = async () => {
-    privBtn.disabled = true;
-    let ok = 0, fail = 0;
-    for (const id of [...tgSelected]) {
-      const r = await api.telegramSendPrivate(id);
-      if (r && r.success) ok++; else fail++;
-    }
-    privBtn.disabled = false;
-    alert(`${ok} enviado(s) pro seu privado${fail ? `, ${fail} falha(s)` : ''}`);
-  };
+  privBtn.className = 'btn-secondary btn-xs'; privBtn.textContent = '📨 Enviar cópia';
+  privBtn.onclick = () => showTgSendPicker([...tgSelected]);
   const clrBtn = document.createElement('button');
   clrBtn.className = 'btn-ghost btn-xs'; clrBtn.textContent = '✕';
   clrBtn.onclick = () => { tgSelected.clear(); renderTelegramFiles(); };

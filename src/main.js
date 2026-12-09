@@ -170,6 +170,7 @@ function ensureTelegramBot() {
     telegramBotUsername = config.botUsername || null;
     registerTelegramCommands(telegramBot);
     try { registerTelegramIndexRestore(telegramBot); } catch (e) { console.warn('Telegram index restore:', e); }
+    try { registerTelegramFileIndexer(telegramBot); } catch (e) { console.warn('Telegram file indexer:', e); }
     telegramBot.startPolling();
     return telegramBot;
   } catch (e) {
@@ -178,9 +179,72 @@ function ensureTelegramBot() {
   }
 }
 
+// Registra/atualiza um chat conhecido (destino de "Enviar cópia")
+function rememberTelegramChat(entry) {
+  try {
+    const list = store.get('telegram.knownChats', []);
+    const i = list.findIndex(c => c.id === entry.id);
+    if (i >= 0) list[i] = { ...list[i], ...entry };
+    else { list.unshift(entry); if (list.length > 50) list.pop(); }
+    store.set('telegram.knownChats', list);
+  } catch (e) {}
+}
+
 // Comandos do bot: /listar e /apagar — só respondem no chat configurado
 function registerTelegramCommands(bot) {
   const isOwnChat = (msg) => String(msg.chat.id) === String(telegramChatId);
+
+  // Aprende TODOS os chats que falam com o bot (grupos inclusos) —
+  // vira a lista de destinos do "Enviar cópia para..."
+  if (!bot._tdChatLearner) {
+    bot._tdChatLearner = true;
+    bot.onText(/[\s\S]/, (msg) => {
+      const chat = msg.chat || {};
+      const type = chat.type || 'private';
+      if (!chat.id || type === 'channel') return;
+      const title = chat.title
+        || [chat.first_name, chat.last_name].filter(Boolean).join(' ')
+        || (chat.username ? `@${chat.username}` : '')
+        || String(chat.id);
+      rememberTelegramChat({ id: String(chat.id), type, title });
+    });
+  }
+
+  // /grupo [Nome] — executado DENTRO do grupo: registra ele como destino nomeado
+  if (!bot._tdGroupCmd) {
+    bot._tdGroupCmd = true;
+    bot.onText(/\/grupo(?:\s+(.+))?$/i, (msg, match) => {
+      const chat = msg.chat || {};
+      if (!chat.id) return;
+      const type = chat.type === 'private' ? 'private' : (chat.type || 'group');
+      const label = (match && match[1] || '').trim() || chat.title || 'Grupo';
+      rememberTelegramChat({ id: String(chat.id), type, title: label, manual: true });
+      bot.sendMessage(chat.id, `📌 Registrado como "${label}" — agora dá pra mandar cópias pra cá pelo TurboDown.`).catch(() => {});
+    });
+  }
+
+  // /privado [Nome] — no privado registra o próprio chat; no grupo registra o privado de quem mandou
+  if (!bot._tdPrivCmd) {
+    bot._tdPrivCmd = true;
+    bot.onText(/\/privado(?:\s+(.+))?$/i, (msg, match) => {
+      const chat = msg.chat || {};
+      const label = (match && match[1] || '').trim();
+      const isPrivateChat = (chat.type || 'private') === 'private';
+      let target;
+      if (isPrivateChat) {
+        target = { id: String(chat.id), type: 'private', title: label || 'Meu privado', manual: true };
+      } else {
+        const uid = msg.from && msg.from.id;
+        if (!uid) { bot.sendMessage(chat.id, '⚠️ Não identifiquei seu usuário.').catch(() => {}); return; }
+        target = {
+          id: String(uid), type: 'private', manual: true,
+          title: label || [msg.from.first_name, msg.from.last_name].filter(Boolean).join(' ') || 'Privado'
+        };
+      }
+      rememberTelegramChat(target);
+      bot.sendMessage(chat.id, `📌 Privado registrado como "${target.title}".`).catch(() => {});
+    });
+  }
 
   bot.onText(/\/(listar|list|files)\b/i, (msg) => {
     if (!isOwnChat(msg)) return;
@@ -240,6 +304,51 @@ function registerTelegramIndexRestore(bot) {
     } catch (e) {
       try { bot.sendMessage(msg.chat.id, `❌ Erro ao restaurar: ${e.message}`); } catch (_) {}
     }
+  });
+}
+
+// Indexa documentos que CHEGAM ao bot em qualquer chat (grupo ou privado).
+// Arquivos enviados direto nos grupos aparecem no painel da nuvem com a origem.
+function registerTelegramFileIndexer(bot) {
+  if (bot._tdFileIndexer) return;
+  bot._tdFileIndexer = true;
+  bot.onDocument(async (msg) => {
+    try {
+      const doc = msg.document;
+      const dn = String(doc && doc.file_name || '');
+      if (!doc || !doc.file_id) return;
+      // O backup do índice é interno — não indexa como arquivo de nuvem
+      if (dn.startsWith('turbodown-indice') && dn.endsWith('.json')) return;
+      const chat = msg.chat || {};
+      if (!chat.id) return;
+      const chatId = String(chat.id);
+      const chatTitle = chat.title
+        || [chat.first_name, chat.last_name].filter(Boolean).join(' ')
+        || (chat.username ? `@${chat.username}` : '')
+        || chatId;
+      // Aprende o chat também (documentos não disparam onText)
+      rememberTelegramChat({ id: chatId, type: chat.type || 'private', title: chatTitle });
+      // Dedup por file_id+chat — evita entrada dupla se o Telegram reentregar
+      const fid = `${chatId}:${doc.file_id}`;
+      if (getTelegramFiles().some(f => f.fileId === doc.file_id && String(f.chatId || '') === chatId)) return;
+      recordTelegramFile({
+        id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        fileName: dn || `arquivo-${msg.message_id || Date.now()}`,
+        title: msg.caption || dn || 'Arquivo',
+        folder: '',
+        size: doc.file_size || 0,
+        fileId: doc.file_id,
+        messageId: msg.message_id,
+        chatId,
+        chatTitle,
+        chatType: chat.type || 'private',
+        source: 'chat',
+        date: (msg.date ? msg.date * 1000 : Date.now())
+      });
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('telegram-files-changed');
+      }
+    } catch (e) {}
   });
 }
 
@@ -525,6 +634,39 @@ ipcMain.handle('telegram-download-files', async (_event, ids) => {
   return { success: failed === 0, done, failed, dir: destDir, errors: results.slice(0, 10) };
 });
 
+// Envia uma cópia do arquivo da nuvem pra um chat qualquer que o bot conhece
+async function sendTelegramCopy(entry, bot, chatId) {
+  const caption = `📤 ${entry.title || entry.fileName}${entry.folder ? `\n📁 ${entry.folder}` : ''}`;
+  // Arquivo fatiado: manda as partes (o destino remonta se precisar)
+  if (entry.isSplit && Array.isArray(entry.parts) && entry.parts.length > 1) {
+    for (const pt of entry.parts) {
+      if (!pt.fileId) continue;
+      await bot.sendDocument(chatId, pt.fileId, { caption: `${caption} (parte)`, filename: pt.fileName });
+    }
+    return { success: true };
+  }
+  if (!entry.fileId) return { success: false, message: 'Arquivo sem file_id — reenvie-o' };
+  await bot.sendDocument(chatId, entry.fileId, { caption, filename: entry.fileName });
+  return { success: true };
+}
+
+// Chats que o bot conhece (aprendidos de mensagens recebidas) — destinos do "Enviar cópia"
+ipcMain.handle('telegram-get-chats', () => {
+  const list = store.get('telegram.knownChats', []);
+  const owner = store.get('telegram.ownerChatId', '');
+  const chats = list.map(c => ({ ...c }));
+  // Garante que o privado do dono apareça mesmo se nunca mandou texto depois do /start
+  if (owner && !chats.some(c => c.id === owner)) {
+    chats.unshift({ id: owner, type: 'private', title: 'Meu privado' });
+  }
+  // Ordem: privado do dono → destinos nomeados via /grupo e /privado → resto
+  chats.sort((a, b) => {
+    const score = (c) => (c.id === owner ? 0 : c.manual ? 1 : 2);
+    return score(a) - score(b);
+  });
+  return { success: true, chats };
+});
+
 // Envia uma cópia do arquivo pro chat PRIVADO do dono (não pro grupo da nuvem)
 ipcMain.handle('telegram-send-private', async (_event, id) => {
   const entry = getTelegramFiles().find(f => f.id === id);
@@ -533,20 +675,22 @@ ipcMain.handle('telegram-send-private', async (_event, id) => {
   if (!bot) return { success: false, message: 'Bot não conectado' };
   const ownerId = store.get('telegram.ownerChatId', '');
   if (!ownerId) return { success: false, message: 'Chat privado não identificado — envie /start pro bot no privado uma vez' };
-  const caption = `📤 ${entry.title || entry.fileName}${entry.folder ? `\n📁 ${entry.folder}` : ''}`;
   try {
-    // Arquivo fatiado: manda as partes (o dono remonta se precisar)
-    if (entry.isSplit && Array.isArray(entry.parts) && entry.parts.length > 1) {
-      for (const pt of entry.parts) {
-        if (!pt.fileId) continue;
-        await bot.sendDocument(ownerId, pt.fileId, { caption: `${caption} (parte)`, filename: pt.fileName });
-      }
-      return { success: true };
-    }
-    if (!entry.fileId) return { success: false, message: 'Arquivo sem file_id — reenvie-o' };
-    // Partes .partNNN: manda cada uma (são entradas separadas no índice)
-    await bot.sendDocument(ownerId, entry.fileId, { caption, filename: entry.fileName });
-    return { success: true };
+    return await sendTelegramCopy(entry, bot, ownerId);
+  } catch (e) {
+    return { success: false, message: e.message };
+  }
+});
+
+// Envia uma cópia pra um destino escolhido (privado ou grupo conhecido)
+ipcMain.handle('telegram-send-copy', async (_event, { id, chatId } = {}) => {
+  const entry = getTelegramFiles().find(f => f.id === id);
+  if (!entry) return { success: false, message: 'Arquivo não encontrado' };
+  if (!chatId) return { success: false, message: 'Destino não informado' };
+  const bot = ensureTelegramBot();
+  if (!bot) return { success: false, message: 'Bot não conectado' };
+  try {
+    return await sendTelegramCopy(entry, bot, String(chatId));
   } catch (e) {
     return { success: false, message: e.message };
   }

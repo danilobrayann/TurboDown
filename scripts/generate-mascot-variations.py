@@ -9,9 +9,12 @@ import sys
 import unicodedata
 from PIL import Image
 
-SRC_DIR = os.path.join(os.path.dirname(__file__), '..', 'assets', 'mascote')
-OUT_DIR = os.path.join(SRC_DIR, 'variacoes')
-MAX_SIZE = 640  # px no maior lado — suficiente pra avatar/empty states
+BASE = os.path.join(os.path.dirname(__file__), '..', 'assets', 'mascote')
+# uso: generate-mascot-variations.py [pasta_origem] [pasta_saida] [max_px]
+# padrao: mascotes originais -> variacoes/ a 640px
+SRC_DIR = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(BASE, '')
+OUT_DIR = os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 else os.path.join(SRC_DIR, 'variacoes')
+MAX_SIZE = int(sys.argv[3]) if len(sys.argv) > 3 else 640
 
 # matiz alvo em graus (0-360) -> nome do arquivo
 PALETTE = {

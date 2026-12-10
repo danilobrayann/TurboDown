@@ -481,9 +481,20 @@ ipcMain.handle('telegram-clear-index', () => {
 });
 
 // ===== Backup do índice da nuvem (enviado como documento pro próprio Telegram) =====
+function tgBackupLog(msg) {
+  try {
+    const logPath = path.join(app.getPath('userData'), 'turbodown-backup.log');
+    fs.appendFileSync(logPath, `${new Date().toISOString()} ${msg}\n`, 'utf8');
+  } catch (e) {}
+}
+
 async function backupTelegramIndex() {
   const bot = ensureTelegramBot();
-  if (!bot || !telegramChatId) return { success: false, message: 'Bot não conectado' };
+  tgBackupLog(`início — bot=${!!bot} chatId=${telegramChatId || '(vazio)'}`);
+  if (!bot || !telegramChatId) {
+    tgBackupLog('FALHOU: bot não conectado ou chatId vazio');
+    return { success: false, message: 'Bot não conectado' };
+  }
   try {
     const snapshot = {
       _app: 'TurboDown',
@@ -503,8 +514,10 @@ async function backupTelegramIndex() {
       filename: 'turbodown-indice.json'
     });
     try { fs.unlinkSync(tmp); } catch (e) {}
+    tgBackupLog('SUCESSO — índice enviado');
     return { success: true };
   } catch (e) {
+    tgBackupLog(`ERRO: ${e.message}`);
     return { success: false, message: e.message };
   }
 }

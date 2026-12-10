@@ -307,18 +307,44 @@ function registerTelegramIndexRestore(bot) {
   });
 }
 
-// Indexa documentos que CHEGAM ao bot em qualquer chat (grupo ou privado).
-// Arquivos enviados direto nos grupos aparecem no painel da nuvem com a origem.
+// Extrai {fileId, fileName, size} de qualquer tipo de mídia recebida
+function extractIncomingMedia(msg) {
+  const d = msg.document;
+  if (d && d.file_id) {
+    return { fileId: d.file_id, fileName: d.file_name || `arquivo-${msg.message_id || Date.now()}`, size: d.file_size || 0 };
+  }
+  if (msg.photo && msg.photo.length) {
+    const p = msg.photo[msg.photo.length - 1]; // maior resolução
+    return { fileId: p.file_id, fileName: `foto-${msg.message_id || Date.now()}.jpg`, size: p.file_size || 0 };
+  }
+  if (msg.video && msg.video.file_id) {
+    const v = msg.video;
+    return { fileId: v.file_id, fileName: v.file_name || `video-${msg.message_id || Date.now()}.mp4`, size: v.file_size || 0 };
+  }
+  if (msg.audio && msg.audio.file_id) {
+    const a = msg.audio;
+    return { fileId: a.file_id, fileName: a.file_name || a.title || `audio-${msg.message_id || Date.now()}.mp3`, size: a.file_size || 0 };
+  }
+  if (msg.voice && msg.voice.file_id) {
+    return { fileId: msg.voice.file_id, fileName: `voz-${msg.message_id || Date.now()}.ogg`, size: msg.voice.file_size || 0 };
+  }
+  if (msg.video_note && msg.video_note.file_id) {
+    return { fileId: msg.video_note.file_id, fileName: `video-note-${msg.message_id || Date.now()}.mp4`, size: msg.video_note.file_size || 0 };
+  }
+  return null;
+}
+
+// Indexa arquivos de mídia que CHEGAM ao bot em qualquer chat (grupo ou privado).
+// O que você posta direto no Telegram aparece no painel da nuvem com a origem.
 function registerTelegramFileIndexer(bot) {
   if (bot._tdFileIndexer) return;
   bot._tdFileIndexer = true;
-  bot.onDocument(async (msg) => {
+  bot.onMedia((msg) => {
     try {
-      const doc = msg.document;
-      const dn = String(doc && doc.file_name || '');
-      if (!doc || !doc.file_id) return;
+      const media = extractIncomingMedia(msg);
+      if (!media) return;
       // O backup do índice é interno — não indexa como arquivo de nuvem
-      if (dn.startsWith('turbodown-indice') && dn.endsWith('.json')) return;
+      if (media.fileName.startsWith('turbodown-indice') && media.fileName.endsWith('.json')) return;
       const chat = msg.chat || {};
       if (!chat.id) return;
       const chatId = String(chat.id);
@@ -326,18 +352,17 @@ function registerTelegramFileIndexer(bot) {
         || [chat.first_name, chat.last_name].filter(Boolean).join(' ')
         || (chat.username ? `@${chat.username}` : '')
         || chatId;
-      // Aprende o chat também (documentos não disparam onText)
+      // Aprende o chat também (mídia sem texto não dispara onText)
       rememberTelegramChat({ id: chatId, type: chat.type || 'private', title: chatTitle });
       // Dedup por file_id+chat — evita entrada dupla se o Telegram reentregar
-      const fid = `${chatId}:${doc.file_id}`;
-      if (getTelegramFiles().some(f => f.fileId === doc.file_id && String(f.chatId || '') === chatId)) return;
+      if (getTelegramFiles().some(f => f.fileId === media.fileId && String(f.chatId || '') === chatId)) return;
       recordTelegramFile({
         id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        fileName: dn || `arquivo-${msg.message_id || Date.now()}`,
-        title: msg.caption || dn || 'Arquivo',
+        fileName: media.fileName,
+        title: msg.caption || media.fileName,
         folder: '',
-        size: doc.file_size || 0,
-        fileId: doc.file_id,
+        size: media.size,
+        fileId: media.fileId,
         messageId: msg.message_id,
         chatId,
         chatTitle,

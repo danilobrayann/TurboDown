@@ -16,6 +16,7 @@ class TelegramClient {
     this.pollingTimer = null;
     this.textHandlers = [];
     this.docHandlers = [];
+    this.mediaHandlers = [];
     this.lastUpdateId = 0;
   }
 
@@ -177,6 +178,11 @@ class TelegramClient {
     this.docHandlers.push(callback);
   }
 
+  // Dispara pra qualquer mensagem com mídia: document, photo, video, audio, voice, video_note
+  onMedia(callback) {
+    this.mediaHandlers.push(callback);
+  }
+
   startPolling() {
     if (this.polling) return;
     this.polling = true;
@@ -213,6 +219,11 @@ class TelegramClient {
             }
             if (msg.document) {
               for (const callback of this.docHandlers) {
+                try { callback(msg); } catch (_) {}
+              }
+            }
+            if (msg.document || msg.photo || msg.video || msg.audio || msg.voice || msg.video_note) {
+              for (const callback of this.mediaHandlers) {
                 try { callback(msg); } catch (_) {}
               }
             }

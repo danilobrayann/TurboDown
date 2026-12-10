@@ -187,6 +187,20 @@ function rememberTelegramChat(entry) {
     if (i >= 0) list[i] = { ...list[i], ...entry };
     else { list.unshift(entry); if (list.length > 50) list.pop(); }
     store.set('telegram.knownChats', list);
+    // Primeiro GRUPO que o bot conhece vira a nuvem principal (se ainda não houver)
+    if ((entry.type === 'group' || entry.type === 'supergroup') && !store.get('telegram.chatId')) {
+      store.set('telegram.chatId', entry.id);
+      store.set('telegram.chatType', entry.type);
+      telegramChatId = entry.id;
+      try {
+        telegramBot && telegramBot.sendMessage(entry.id,
+          '☁️ Este grupo agora é a **nuvem principal** do TurboDown — uploads e backups vêm pra cá.\nUse `/grupo Nome` pra nomear e outros grupos viram destinos de "Enviar cópia".'
+        ).catch(() => {});
+      } catch (e) {}
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('telegram-files-changed');
+      }
+    }
   } catch (e) {}
 }
 

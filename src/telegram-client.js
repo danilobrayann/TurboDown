@@ -115,12 +115,11 @@ class TelegramClient {
     const parts = [Buffer.from(headLines.join('\r\n'), 'utf8')];
     if (thumbBuf) {
       parts.push(Buffer.from(
-        `--${boundary}\r\nContent-Disposition: form-data; name="thumb"; filename="thumb.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`, 'utf8'));
+        `\r\n--${boundary}\r\nContent-Disposition: form-data; name="thumb"; filename="thumb.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`, 'utf8'));
       parts.push(thumbBuf);
-      parts.push(Buffer.from('\r\n', 'utf8'));
     }
     parts.push(Buffer.from(
-      `--${boundary}\r\nContent-Disposition: form-data; name="${fieldName}"; filename="${fileName.replace(/["\r\n]/g, '')}"\r\nContent-Type: application/octet-stream\r\n\r\n`, 'utf8'));
+      `\r\n--${boundary}\r\nContent-Disposition: form-data; name="${fieldName}"; filename="${fileName.replace(/["\r\n]/g, '')}"\r\nContent-Type: application/octet-stream\r\n\r\n`, 'utf8'));
     const head = Buffer.concat(parts);
     const tail = Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8');
     const total = head.length + fileSize + tail.length;
@@ -131,6 +130,7 @@ class TelegramClient {
     return new Promise((resolve, reject) => {
       const req = https.request({
         hostname: url.hostname,
+        port: url.port || undefined,
         path: url.pathname,
         method: 'POST',
         headers: {

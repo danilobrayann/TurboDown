@@ -60,6 +60,20 @@ class TelegramClient {
     return `https://api.telegram.org/file/bot${this.token}/${filePath}`;
   }
 
+  // Reenvia um documento já existente no Telegram (por file_id) — sem upload
+  async sendDocumentById(chatId, fileId, options = {}) {
+    const body = { chat_id: String(chatId), document: fileId };
+    if (options.caption) body.caption = String(options.caption).slice(0, 1024);
+    const res = await fetch(`${this.baseUrl}/sendDocument`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.description || 'Falha ao enviar documento');
+    return data.result;
+  }
+
   async deleteMessage(chatId, messageId) {
     const res = await fetch(`${this.baseUrl}/deleteMessage`, {
       method: 'POST',

@@ -641,12 +641,12 @@ async function sendTelegramCopy(entry, bot, chatId) {
   if (entry.isSplit && Array.isArray(entry.parts) && entry.parts.length > 1) {
     for (const pt of entry.parts) {
       if (!pt.fileId) continue;
-      await bot.sendDocument(chatId, pt.fileId, { caption: `${caption} (parte)`, filename: pt.fileName });
+      await bot.sendDocumentById(chatId, pt.fileId, { caption: `${caption} (parte)` });
     }
     return { success: true };
   }
   if (!entry.fileId) return { success: false, message: 'Arquivo sem file_id — reenvie-o' };
-  await bot.sendDocument(chatId, entry.fileId, { caption, filename: entry.fileName });
+  await bot.sendDocumentById(chatId, entry.fileId, { caption });
   return { success: true };
 }
 

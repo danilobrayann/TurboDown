@@ -107,6 +107,7 @@ window.api = {
   telegramSendPrivate: (id) => ipcRenderer.invoke('telegram-send-private', id),
   telegramGetChats: () => ipcRenderer.invoke('telegram-get-chats'),
   telegramSendCopy: (id, chatId) => ipcRenderer.invoke('telegram-send-copy', { id, chatId }),
+  telegramSendFolderZip: (folder, chatId) => ipcRenderer.invoke('telegram-send-folder', { folder, chatId }),
   telegramGetFolders: () => ipcRenderer.invoke('telegram-get-folders'),
   telegramCreateFolder: (name) => ipcRenderer.invoke('telegram-create-folder', name),
   telegramMoveFile: (id, folder) => ipcRenderer.invoke('telegram-move-file', { id, folder }),

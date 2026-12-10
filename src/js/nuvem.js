@@ -309,14 +309,15 @@ function showFolderStylePicker(folderPath, currentIcon) {
 }
 
 // Picker de destino do "Enviar cópia" — lista chats que o bot conhece
-async function showTgSendPicker(fileIds) {
+// mode: 'files' (fileIds) | 'folder' (folderPath → envia .zip)
+async function showTgSendPicker(fileIds, mode = 'files', folderPath = '') {
   const res = await api.telegramGetChats();
   const chats = (res && res.chats) || [];
   const ov = document.createElement('div');
   ov.className = 'tg-style-overlay';
   const box = document.createElement('div');
   box.className = 'tg-style-box tg-send-picker';
-  box.innerHTML = `<div class="tg-style-title">📨 Enviar cópia de ${fileIds.length} arquivo(s) para:</div>`;
+  box.innerHTML = `<div class="tg-style-title">📨 Enviar ${mode === 'folder' ? `pasta "${folderPath}" (.zip)` : `${fileIds.length} arquivo(s)`} para:</div>`;
   if (!chats.length) {
     box.innerHTML += `<div class="maintenance-message" style="margin:8px 0">Nenhum destino conhecido ainda.<br/>Mande /start pro bot no privado ou /grupo Nome dentro do grupo.</div>`;
   }
@@ -328,6 +329,13 @@ async function showTgSendPicker(fileIds) {
     b.querySelector('.tg-send-name').textContent = c.title || c.id;
     b.onclick = async () => {
       ov.remove();
+      if (mode === 'folder') {
+        b.textContent = '⏳ Compactando...';
+        const r = await api.telegramSendFolderZip(folderPath, c.id);
+        if (r && r.success) alert(`Pasta enviada como .zip para "${c.title || c.id}" (${r.count} arquivos)`);
+        else alert(r && r.message || 'Falha ao enviar pasta');
+        return;
+      }
       let ok = 0, fail = 0;
       for (const id of fileIds) {
         const r = await api.telegramSendCopy(id, c.id);
@@ -557,6 +565,7 @@ async function renderTelegramFiles() {
         const mkAct = (txt, ttl, fn) => { const s = document.createElement('span'); s.className = 'tg-folder-zip'; s.textContent = txt; s.title = ttl; s.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); return s; };
         acts.append(
           mkAct('⬇', 'Baixar pasta como .zip', async () => { const r = await api.telegramDownloadFolder(cp); if (r && r.success) alert(`Pasta salva em:\n${r.path}`); else if (!(r && r.canceled)) alert(r && r.message || 'Falha'); }),
+          mkAct('📦', 'Enviar pasta como .zip pra um destino', () => showTgSendPicker([], 'folder', cp)),
           mkAct('✎', 'Renomear', async () => { const nn = await tdPrompt('Novo nome:', seg); if (nn && nn.trim()) { await api.telegramRenameFolder(cp, cp.slice(0, cp.length - seg.length) + nn.trim()); renderTelegramFiles(); } }),
           mkAct('🎨', 'Estilo (cor/ícone)', () => showFolderStylePicker(cp, icon)),
           mkAct(favs.folders.includes(cp) ? '★' : '☆', 'Favoritar', async () => { await api.telegramToggleFavorite('folder', cp); renderTelegramFiles(); }),

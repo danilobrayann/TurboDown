@@ -848,10 +848,12 @@ function renameTelegramFolderPrefix(oldName, newName) {
   return { success: true };
 }
 
-ipcMain.handle('telegram-download-folder', async (_event, folderName) => {
+// Baixa todos os arquivos de uma pasta da nuvem pra um tmpDir e compacta em .zip.
+// Retorna { success, zipPath, tmpDir, count } — o chamador é responsável por limpar.
+async function stageCloudFolderZip(folderName) {
   const entries = getTelegramFiles().filter(f => {
     const fo = f.folder || '';
-    return (fo === folderName || fo.startsWith(folderName + '/')) && f.fileId;
+    return (fo === folderName || fo.startsWith(folderName + '/')) && f.fileId && !f.trashDate;
   });
   if (!entries.length) return { success: false, message: 'Pasta vazia ou sem arquivos com file_id (reenvie arquivos antigos)' };
   const bot = ensureTelegramBot();
@@ -960,17 +962,63 @@ ipcMain.handle('telegram-download-folder', async (_event, folderName) => {
       ps.on('close', resolve);
       ps.on('error', resolve);
     });
-    if (!fs.existsSync(zipPath)) return { success: false, message: 'Falha ao compactar a pasta' };
+    if (!fs.existsSync(zipPath)) {
+      try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (e) {}
+      return { success: false, message: 'Falha ao compactar a pasta' };
+    }
+    return { success: true, zipPath, tmpDir, count: entries.length };
+  } catch (e) {
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (e2) {}
+    return { success: false, message: e.message };
+  }
+}
+
+function cleanupStagedFolder(staged) {
+  try { if (staged.tmpDir) fs.rmSync(staged.tmpDir, { recursive: true, force: true }); } catch (e) {}
+  try { if (staged.zipPath) fs.unlinkSync(staged.zipPath); } catch (e) {}
+}
+
+ipcMain.handle('telegram-download-folder', async (_event, folderName) => {
+  const staged = await stageCloudFolderZip(folderName);
+  if (!staged.success) return staged;
+  const { zipPath, count } = staged;
+  try {
     const save = await dialog.showSaveDialog(mainWindow, {
       title: 'Salvar pasta da nuvem',
       defaultPath: path.join(app.getPath('downloads'), `${folderName || 'nuvem'}.zip`)
     });
-    if (save.canceled || !save.filePath) { try { fs.unlinkSync(zipPath); } catch (e) {} return { success: false, canceled: true }; }
+    if (save.canceled || !save.filePath) return { success: false, canceled: true };
     fs.copyFileSync(zipPath, save.filePath);
-    try { fs.unlinkSync(zipPath); } catch (e) {}
-    return { success: true, path: save.filePath, count: entries.length };
+    return { success: true, path: save.filePath, count };
   } finally {
-    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (e) {}
+    cleanupStagedFolder(staged);
+  }
+});
+
+// Envia a pasta inteira como .zip pra um destino (privado ou grupo conhecido)
+ipcMain.handle('telegram-send-folder', async (_event, { folder, chatId } = {}) => {
+  if (!folder) return { success: false, message: 'Pasta não informada' };
+  if (!chatId) return { success: false, message: 'Destino não informado' };
+  const bot = ensureTelegramBot();
+  if (!bot) return { success: false, message: 'Bot não conectado' };
+  const staged = await stageCloudFolderZip(folder);
+  if (!staged.success) return staged;
+  try {
+    const zipSize = fs.statSync(staged.zipPath).size;
+    // sendDocument aceita até ~50MB — acima disso o Telegram rejeita
+    if (zipSize > 45 * 1024 * 1024) {
+      return { success: false, message: `Pasta compactada muito grande (${formatBytesTg(zipSize)}) — limite do Telegram ~45MB pra envio direto` };
+    }
+    const safeFolder = String(folder).split('/').pop().replace(/[<>:"/\\|?*]/g, '_') || 'nuvem';
+    await bot.sendDocument(String(chatId), staged.zipPath, {
+      caption: `📦 Pasta "${folder}" — ${staged.count} arquivo(s) da nuvem TurboDown`,
+      filename: `${safeFolder}.zip`
+    });
+    return { success: true, count: staged.count, size: zipSize };
+  } catch (e) {
+    return { success: false, message: e.message };
+  } finally {
+    cleanupStagedFolder(staged);
   }
 });
 

@@ -1003,21 +1003,42 @@ ipcMain.handle('telegram-send-folder', async (_event, { folder, chatId } = {}) =
   if (!bot) return { success: false, message: 'Bot não conectado' };
   const staged = await stageCloudFolderZip(folder);
   if (!staged.success) return staged;
+  const MAXPART = 45 * 1024 * 1024;
+  const partPaths = [];
   try {
     const zipSize = fs.statSync(staged.zipPath).size;
-    // sendDocument aceita até ~50MB — acima disso o Telegram rejeita
-    if (zipSize > 45 * 1024 * 1024) {
-      return { success: false, message: `Pasta compactada muito grande (${formatBytesTg(zipSize)}) — limite do Telegram ~45MB pra envio direto` };
-    }
     const safeFolder = String(folder).split('/').pop().replace(/[<>:"/\\|?*]/g, '_') || 'nuvem';
-    await bot.sendDocument(String(chatId), staged.zipPath, {
-      caption: `📦 Pasta "${folder}" — ${staged.count} arquivo(s) da nuvem TurboDown`,
-      filename: `${safeFolder}.zip`
-    });
-    return { success: true, count: staged.count, size: zipSize };
+    const zipName = `${safeFolder}.zip`;
+    const caption = `📦 Pasta "${folder}" — ${staged.count} arquivo(s) da nuvem TurboDown`;
+    if (zipSize <= MAXPART) {
+      // Cabe direto: envia o zip inteiro
+      await bot.sendDocument(String(chatId), staged.zipPath, { caption, filename: zipName });
+      return { success: true, count: staged.count, size: zipSize, parts: 1 };
+    }
+    // Zip grande: fatia em partes de 45MB e envia uma a uma
+    // (o destinatário junta as partes na ordem pra remontar o .zip)
+    const partCount = Math.ceil(zipSize / MAXPART);
+    if (partCount > 50) {
+      return { success: false, message: `Pasta compactada muito grande (${formatBytesTg(zipSize)}) — acima de ~2GB não dá pra enviar` };
+    }
+    const stem = zipName.replace(/\.zip$/i, '');
+    for (let i = 0; i < partCount; i++) {
+      const len = Math.min(MAXPART, zipSize - i * MAXPART);
+      const pp = path.join(os.tmpdir(), `tdsend-${Date.now()}-${i}.part`);
+      await extractPartAsync(staged.zipPath, i, i * MAXPART, len, pp);
+      partPaths.push(pp);
+      const pn = `${stem}.part${String(i + 1).padStart(3, '0')}.zip`;
+      await bot.sendDocument(String(chatId), pp, {
+        caption: `${caption}\n📎 Parte ${i + 1}/${partCount} — junte as partes em ordem pra remontar o .zip`,
+        filename: pn
+      });
+      try { fs.unlinkSync(pp); } catch (e) {}
+    }
+    return { success: true, count: staged.count, size: zipSize, parts: partCount };
   } catch (e) {
     return { success: false, message: e.message };
   } finally {
+    for (const pp of partPaths) { try { fs.unlinkSync(pp); } catch (e) {} }
     cleanupStagedFolder(staged);
   }
 });

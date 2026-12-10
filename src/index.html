@@ -1641,6 +1641,11 @@
                               <option value="count">Pastas: Itens</option>
                               <option value="recent">Pastas: Recentes</option>
                             </select>
+                            <select id="tg-folder-size" class="tg-sort" title="Tamanho dos cards de pasta">
+                              <option value="s">▦ Compacto</option>
+                              <option value="m" selected>▦ Normal</option>
+                              <option value="l">▦ Grande</option>
+                            </select>
                             <button id="btn-tg-settings" class="btn-ghost btn-xs" title="Configurações da nuvem">⚙️</button>
                             <button id="btn-tg-backup-index" class="btn-ghost btn-xs" title="Backup do índice na nuvem">💾</button>
                             <button id="btn-telegram-refresh-files" class="btn-ghost btn-xs" title="Atualizar">↻</button>
@@ -1649,13 +1654,13 @@
                         </div>
                         <div class="tg-drive-layout">
                           <aside class="tg-sidebar">
-                            <div class="tg-side-item active" data-tgview="drive"><span class="tg-side-ico">🗂️</span> Meu Drive</div>
-                            <div class="tg-side-item" data-tgview="recent"><span class="tg-side-ico">🕐</span> Recentes</div>
-                            <div class="tg-side-item" data-tgview="starred"><span class="tg-side-ico">⭐</span> Estrelados</div>
-                            <div class="tg-side-item" data-tgview="archived"><span class="tg-side-ico">🗄️</span> Arquivados</div>
-                            <div class="tg-side-item" data-tgview="backups"><span class="tg-side-ico">💾</span> Backups</div>
+                            <div class="tg-side-item active" data-tgview="drive"><span class="tg-side-ico" data-lucide="layout-grid"></span> Meu Drive</div>
+                            <div class="tg-side-item" data-tgview="recent"><span class="tg-side-ico" data-lucide="clock"></span> Recentes</div>
+                            <div class="tg-side-item" data-tgview="starred"><span class="tg-side-ico" data-lucide="star"></span> Estrelados</div>
+                            <div class="tg-side-item" data-tgview="archived"><span class="tg-side-ico" data-lucide="archive"></span> Arquivados</div>
+                            <div class="tg-side-item" data-tgview="backups"><span class="tg-side-ico" data-lucide="hard-drive"></span> Backups</div>
                             <div class="tg-side-sep"></div>
-                            <div class="tg-side-item" data-tgview="trash"><span class="tg-side-ico">🗑️</span> Lixeira</div>
+                            <div class="tg-side-item" data-tgview="trash"><span class="tg-side-ico" data-lucide="trash-2"></span> Lixeira</div>
                           </aside>
                           <div class="tg-drive-main">
                             <div id="tg-breadcrumb" class="tg-breadcrumb"></div>
@@ -2442,6 +2447,7 @@
     <script src="renderer.js"></script>
     <script src="js/player.js"></script>
     <script src="js/dash-extras.js"></script>
+    <script src="js/lucide-icons.js"></script>
     <script src="js/nuvem.js"></script>
   </body>
 </html>

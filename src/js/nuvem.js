@@ -267,7 +267,18 @@ function tgSetPins(pins) {
   try { localStorage.setItem('td-tg-pins', JSON.stringify(pins)); } catch (e) {}
 }
 const TG_FOLDER_COLORS = ['#3b82f6','#8b5cf6','#ec4899','#ef4444','#f97316','#eab308','#22c55e','#14b8a6','#06b6d4','#64748b'];
-const TG_FOLDER_EMOJIS = ['📁','🎵','🎬','🖼️','📄','🗜️','📚','💼','🎮','❤️','⭐','🗂️'];
+// Ícones Lucide pra pastas (substituem os emojis antigos — emojis salvos continuam funcionando)
+const TG_FOLDER_ICONS = ['folder','folder-open','music','film','image','file-text','archive','book-open','briefcase','gamepad-2','heart','star','layout-grid'];
+// Renderiza ícone Lucide como SVG inline (stroke=currentColor, herda cor do card)
+function tgLucide(name, cls = '') {
+  const inner = (typeof LUCIDE !== 'undefined' && LUCIDE[name]) || LUCIDE.folder;
+  return `<svg class="tg-lucide ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+}
+// Ícone de pasta: se for nome Lucide → SVG; senão → emoji/texto legado
+function tgFolderIconHtml(iconName) {
+  if (iconName && typeof LUCIDE !== 'undefined' && LUCIDE[iconName]) return tgLucide(iconName);
+  return iconName || tgLucide('folder');
+}
 
 function tgFileUrl(p) { return 'file:///' + String(p).replace(/\\/g, '/'); }
 
@@ -295,10 +306,10 @@ function showFolderStylePicker(folderPath, currentIcon) {
   colorsRow.appendChild(noneDot);
   const emojisRow = document.createElement('div');
   emojisRow.className = 'tg-style-emojis';
-  TG_FOLDER_EMOJIS.forEach(em => {
+  TG_FOLDER_ICONS.forEach(em => {
     const s = document.createElement('span');
     s.className = 'tg-emoji-opt' + (em === currentIcon ? ' active' : '');
-    s.textContent = em;
+    s.innerHTML = tgLucide(em);
     s.onclick = async () => { await api.telegramSetFolderIcon(folderPath, em); ov.remove(); renderTelegramFiles(); };
     emojisRow.appendChild(s);
   });
@@ -538,7 +549,7 @@ async function renderTelegramFiles() {
         return card;
       };
       const svgIcon = (id) => `<svg class="icon" aria-hidden="true"><use href="#${id}"/></svg>`;
-      foldersBar.appendChild(mkCard(svgIcon('i-homeicon'), 'Início', `${allFiles.filter(f => !f.trashDate).length} itens`, '', 'Raiz da nuvem', null, false));
+      foldersBar.appendChild(mkCard(tgLucide('house'), 'Início', `${allFiles.filter(f => !f.trashDate).length} itens`, '', 'Raiz da nuvem', null, false));
       const folderStats = (fp) => {
         const fs2 = allFiles.filter(f => { const fo = f.folder || ''; return (fo === fp || fo.startsWith(fp + '/')) && !f.trashDate; });
         return {
@@ -559,7 +570,7 @@ async function renderTelegramFiles() {
         return a.localeCompare(b);
       }).forEach(cp => {
         const seg = cp.split('/').pop();
-        const icon = folderIcons[cp] || svgIcon('i-folder');
+        const icon = tgFolderIconHtml(folderIcons[cp]);
         const acts = document.createElement('div');
         acts.className = 'tg-fc-actions';
         const mkAct = (txt, ttl, fn) => { const s = document.createElement('span'); s.className = 'tg-folder-zip'; s.textContent = txt; s.title = ttl; s.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); return s; };
@@ -584,17 +595,17 @@ async function renderTelegramFiles() {
       const favCount = favs.folders.length + favs.files.length;
       const favCard = document.createElement('div');
       favCard.className = 'tg-folder-card' + (tgView === 'starred' ? ' active' : '');
-      favCard.innerHTML = `<div class="tg-fc-icon">⭐</div><div class="tg-fc-name">Favoritos</div><div class="tg-fc-sub">${favCount} itens</div>`;
+      favCard.innerHTML = `<div class="tg-fc-icon">${tgLucide('star')}</div><div class="tg-fc-name">Favoritos</div><div class="tg-fc-sub">${favCount} itens</div>`;
       favCard.addEventListener('click', () => setTgView(tgView === 'starred' ? 'drive' : 'starred'));
       foldersBar.appendChild(favCard);
       const trashCard = document.createElement('div');
       trashCard.className = 'tg-folder-card' + (tgView === 'trash' ? ' active' : '');
-      trashCard.innerHTML = `<div class="tg-fc-icon">🗑️</div><div class="tg-fc-name">Lixeira</div><div class="tg-fc-sub">${trashCount} itens</div>`;
+      trashCard.innerHTML = `<div class="tg-fc-icon">${tgLucide('trash-2')}</div><div class="tg-fc-name">Lixeira</div><div class="tg-fc-sub">${trashCount} itens</div>`;
       trashCard.addEventListener('click', () => setTgView(tgView === 'trash' ? 'drive' : 'trash'));
       foldersBar.appendChild(trashCard);
       const addCard = document.createElement('div');
       addCard.className = 'tg-folder-card tg-folder-new';
-      addCard.innerHTML = '<div class="tg-fc-icon">＋</div><div class="tg-fc-name">Nova pasta</div><div class="tg-fc-sub">criar</div>';
+      addCard.innerHTML = `<div class="tg-fc-icon tg-fc-new-ico">${tgLucide('folder-plus')}</div><div class="tg-fc-name">Nova pasta</div><div class="tg-fc-sub">criar</div>`;
       addCard.addEventListener('click', async () => {
         const name = await tdPrompt('Nome da nova pasta:' + (tgFolderPath ? ` (em ${tgFolderPath})` : ''));
         if (!name || !name.trim()) return;
@@ -995,6 +1006,27 @@ if (btnTelegramClearIndex) {
     renderTelegramFiles();
   });
 }
+
+// Ícones Lucide da sidebar (data-lucide) + tamanho dos cards de pasta
+document.querySelectorAll('.tg-side-ico[data-lucide]').forEach(el => {
+  el.innerHTML = tgLucide(el.dataset.lucide);
+});
+(function initTgFolderSize() {
+  const bar = document.getElementById('tg-folders-bar');
+  const sel = document.getElementById('tg-folder-size');
+  if (!bar || !sel) return;
+  const apply = (v) => {
+    bar.classList.remove('tg-fs-s', 'tg-fs-m', 'tg-fs-l');
+    bar.classList.add('tg-fs-' + (v || 'm'));
+    try { localStorage.setItem('td-tg-fsize', v || 'm'); } catch (e) {}
+  };
+  let saved = 'm';
+  try { saved = localStorage.getItem('td-tg-fsize') || 'm'; } catch (e) {}
+  sel.value = ['s', 'm', 'l'].includes(saved) ? saved : 'm';
+  apply(sel.value);
+  sel.addEventListener('change', () => apply(sel.value));
+  // foldersBar é recriado? não — replaceChildren mantém o elemento, a classe persiste
+})();
 
 // Sidebar Drive + engrenagem de configuração
 document.querySelectorAll('.tg-side-item').forEach(el => {

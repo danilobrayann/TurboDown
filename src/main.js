@@ -494,7 +494,7 @@ async function backupTelegramIndex() {
       telegramFolderIcons: store.get('telegramFolderIcons', {}),
       telegramFolderColors: store.get('telegramFolderColors', {}),
       telegramFavorites: store.get('telegramFavorites', { folders: [], files: [] }),
-      watchFolders: store.get('telegram.watchFolders', [])
+      'telegram.watchFolders': store.get('telegram.watchFolders', [])
     };
     const tmp = path.join(os.tmpdir(), `turbodown-indice-${Date.now()}.json`);
     fs.writeFileSync(tmp, JSON.stringify(snapshot, null, 2), 'utf8');

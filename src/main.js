@@ -86,6 +86,18 @@ const downloadJobs = new Map();
 let discordRpc = null;
 let discordEnabled = store.get('discordPresence', false);
 let discordClientId = store.get('discordClientId', null);
+// Pool de asset keys do Discord (Rich Presence > Art Assets no portal dev).
+// A cada abertura do app sorteia um — inclua 'mascote-*' após subir os PNGs no portal.
+const DISCORD_ASSET_POOL = store.get('discordAssetPool', [
+  'turbodown',
+  'mascote-azul', 'mascote-celeste', 'mascote-ciano', 'mascote-verde',
+  'mascote-lima', 'mascote-amarelo', 'mascote-mostarda', 'mascote-laranja',
+  'mascote-coral', 'mascote-vermelho', 'mascote-vinho', 'mascote-rosa',
+  'mascote-magenta', 'mascote-roxo', 'mascote-violeta'
+]);
+let discordAssetKey = DISCORD_ASSET_POOL.length
+  ? DISCORD_ASSET_POOL[Math.floor(Math.random() * DISCORD_ASSET_POOL.length)]
+  : 'turbodown';
 let discordDownloadActivity = null; // { details, state }
 let discordMusicActivity = null;    // { details, state, timestamps }
 
@@ -111,7 +123,7 @@ function pushDiscordActivity() {
     type: activity.type || 0,
     timestamps: activity.timestamps,
     assets: {
-      large_image: activity.image || 'turbodown',
+      large_image: activity.image || discordAssetKey,
       large_text: activity.details || 'TurboDown'
     },
     instance: false

@@ -690,11 +690,26 @@ async function renderTelegramFiles() {
     });
     telegramFilesList.replaceChildren();
     if (!files.length) {
-      const empty = document.createElement('p');
-      empty.className = 'maintenance-message';
-      empty.style.margin = '0';
-      empty.textContent = tgView === 'trash' ? 'Lixeira vazia.' : (q ? 'Nenhum arquivo encontrado.' : 'Nenhum arquivo nesta pasta.');
-      telegramFilesList.appendChild(empty);
+      if (tgView === 'trash') {
+        const empty = document.createElement('p');
+        empty.className = 'maintenance-message';
+        empty.style.margin = '0';
+        empty.textContent = 'Lixeira vazia.';
+        telegramFilesList.appendChild(empty);
+      } else {
+        const wrap = document.createElement('div');
+        wrap.className = 'tg-empty-state';
+        const img = document.createElement('img');
+        img.className = 'tg-empty-mascot';
+        img.src = '../assets/mascote/variacoes/mascote-robotico-neon-futurista-azul.png';
+        img.alt = 'TurboDown';
+        const msg = document.createElement('p');
+        msg.className = 'maintenance-message';
+        msg.style.margin = '0';
+        msg.textContent = q ? 'Nenhum arquivo encontrado.' : 'Nenhum arquivo nesta pasta — manda um arquivo pro bot no Telegram!';
+        wrap.append(img, msg);
+        telegramFilesList.appendChild(wrap);
+      }
     }
     let totalSize = 0;
     const allFoldersForMove = [...allFolderStrings];

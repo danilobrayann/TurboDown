@@ -4851,3 +4851,39 @@ body.transparent-mode .nav {
 /* Linha de arquivo clicavel para preview */
 .tg-previewable-row { cursor: pointer; }
 .tg-previewable-row:hover { background: rgba(96,165,250,.08); }
+
+/* ===== Splash de abertura ===== */
+#app-splash {
+  position: fixed; inset: 0; z-index: 99999;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px;
+  background: radial-gradient(ellipse at center, rgba(15,20,32,.96), rgba(5,8,14,.98));
+  backdrop-filter: blur(8px);
+  transition: opacity .45s ease;
+}
+#app-splash.hide { opacity: 0; pointer-events: none; }
+#app-splash-mascot {
+  width: 140px; height: 140px; object-fit: contain;
+  animation: splash-float 1.6s ease-in-out infinite;
+  filter: drop-shadow(0 0 24px rgba(74,158,255,.35));
+}
+#app-splash-name {
+  font-size: 22px; font-weight: 700; letter-spacing: .5px;
+  background: linear-gradient(90deg, #4a9eff, #8b5cf6);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+@keyframes splash-float {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+/* ===== Estado vazio da Nuvem (mascote) ===== */
+.tg-empty-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; padding: 48px 16px; text-align: center;
+}
+.tg-empty-mascot {
+  width: 110px; height: 110px; object-fit: contain;
+  opacity: .9;
+  filter: drop-shadow(0 0 18px rgba(74,158,255,.3));
+}

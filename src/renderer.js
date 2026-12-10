@@ -3248,3 +3248,19 @@ if (tgConfigModal) {
   apply(saved);
   sel.addEventListener('change', () => apply(sel.value));
 })();
+
+// Splash de abertura: mostra por no mínimo ~1s e some suavemente
+(function initSplash() {
+  const splash = document.getElementById('app-splash');
+  if (!splash) return;
+  const started = Date.now();
+  const hide = () => {
+    const wait = Math.max(0, 1100 - (Date.now() - started));
+    setTimeout(() => {
+      splash.classList.add('hide');
+      setTimeout(() => splash.remove(), 600);
+    }, wait);
+  };
+  if (document.readyState === 'complete') hide();
+  else window.addEventListener('load', hide);
+})();

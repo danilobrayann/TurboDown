@@ -16,14 +16,20 @@ MAX_SIZE = 640  # px no maior lado — suficiente pra avatar/empty states
 # matiz alvo em graus (0-360) -> nome do arquivo
 PALETTE = {
     'azul': 220,
-    'roxo': 270,
-    'magenta': 315,
-    'rosa': 335,
-    'vermelho': 5,
-    'laranja': 30,
-    'amarelo': 55,
+    'celeste': 195,
+    'ciano': 175,
     'verde': 140,
-    'ciano': 190,
+    'lima': 90,
+    'amarelo': 55,
+    'mostarda': 40,
+    'laranja': 25,
+    'coral': 10,
+    'vermelho': 355,
+    'vinho': 340,
+    'rosa': 330,
+    'magenta': 315,
+    'roxo': 270,
+    'violeta': 285,
 }
 
 

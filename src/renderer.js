@@ -1381,6 +1381,9 @@ function playSuccessChime() {
 
 function notifyDownloadComplete(title, isPlaylist = false) {
   playSuccessChime();
+  const mascotIcon = (typeof window.tdRandomMascot === 'function')
+    ? window.tdRandomMascot()
+    : '../assets/turbodown-logo.png';
   try {
     if (window.Notification) {
       if (Notification.permission === 'granted') {
@@ -1388,14 +1391,14 @@ function notifyDownloadComplete(title, isPlaylist = false) {
           body: isPlaylist
             ? `A playlist "${title}" foi salva em uma pasta exclusiva e está pronta!`
             : `O arquivo "${title}" terminou de baixar e está pronto na sua pasta!`,
-          icon: '../assets/turbodown-logo.png'
+          icon: mascotIcon
         });
       } else if (Notification.permission !== 'denied') {
         Notification.requestPermission().then((p) => {
           if (p === 'granted') {
             new Notification('🎉 Download Concluído!', {
               body: `O download de "${title}" foi concluído!`,
-              icon: '../assets/turbodown-logo.png'
+              icon: mascotIcon
             });
           }
         });

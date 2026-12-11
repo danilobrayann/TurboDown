@@ -701,7 +701,9 @@ async function renderTelegramFiles() {
         wrap.className = 'tg-empty-state';
         const img = document.createElement('img');
         img.className = 'tg-empty-mascot';
-        img.src = '../assets/mascote/variacoes/mascote-robotico-neon-futurista-azul.png';
+        img.src = (typeof window.tdRandomMascot === 'function')
+          ? window.tdRandomMascot()
+          : '../assets/mascote/variacoes/mascote-robotico-neon-futurista-azul.png';
         img.alt = 'TurboDown';
         const msg = document.createElement('p');
         msg.className = 'maintenance-message';

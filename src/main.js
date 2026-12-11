@@ -53,7 +53,7 @@ const store = new Store({
     },
     downloadPath: null,
     defaultFormat: '720p',
-    googleShieldsEnabled: true,
+    googleShieldsEnabled: false,
     customUserAgent: null,
     speedLimit: '5M',
     proxyUrl: null,
@@ -73,8 +73,8 @@ const store = new Store({
   }
 });
 
-let googleShieldsEnabled = store.get('googleShieldsEnabled', true);
-let adBlockEnabled = store.get('adBlockEnabled', true);
+let googleShieldsEnabled = store.get('googleShieldsEnabled', false);
+let adBlockEnabled = store.get('adBlockEnabled', false);
 let googleBlockedRequestCount = 0;
 const configuredBrowserSessions = new WeakSet();
 

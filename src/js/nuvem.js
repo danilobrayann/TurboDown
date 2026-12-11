@@ -95,41 +95,25 @@ function formatBytes(bytes) {
   return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
 }
 
+// Mapa ext -> icone Lucide + classe de cor do badge
 function telegramFileIconSvg(name) {
   const ext = (name.split('.').pop() || '').toLowerCase();
   const MAP = [
-    [['mp3','m4a','ogg','opus','wav','flac','aac','wma'], 'i-music', 'aud'],
-    [['mp4','mkv','webm','mov','avi','m4v'], 'i-listvideo', 'vid'],
-    [['jpg','jpeg','png','webp','gif','bmp','svg'], 'i-image', 'img'],
-    [['zip','rar','7z','tar','gz','tgz'], 'i-package', 'zip'],
-    [['iso','img','dmg'], 'i-harddrive', 'iso'],
-    [['apk','exe','msi'], 'i-cpu', 'app'],
-    [['js','ts','html','css','json','py','java','cpp','c','rs','go','php','rb','sql'], 'i-filetext', 'code'],
-    [['xls','xlsx','csv','ods'], 'i-list', 'doc'],
-    [['ppt','pptx','odp'], 'i-monitor', 'doc'],
-    [['epub','mobi','pdf','doc','docx','txt','rtf','odt'], 'i-filetext', 'doc'],
-    [['torrent'], 'i-link', 'def'],
+    [['mp3','m4a','ogg','opus','wav','flac','aac','wma'], 'file-audio', 'aud'],
+    [['mp4','mkv','webm','mov','avi','m4v'], 'file-video', 'vid'],
+    [['jpg','jpeg','png','webp','gif','bmp','svg'], 'file-image', 'img'],
+    [['zip','rar','7z','tar','gz','tgz'], 'file-archive', 'zip'],
+    [['iso','img','dmg'], 'hard-drive', 'iso'],
+    [['apk','exe','msi'], 'app-window', 'app'],
+    [['js','ts','html','css','json','py','java','cpp','c','rs','go','php','rb','sql'], 'file-code', 'code'],
+    [['xls','xlsx','csv','ods'], 'file-spreadsheet', 'doc'],
+    [['ppt','pptx','odp'], 'presentation', 'doc'],
+    [['epub','mobi'], 'book-open', 'doc'],
+    [['pdf','doc','docx','txt','rtf','odt'], 'file-text', 'doc'],
+    [['torrent'], 'magnet', 'def'],
   ];
   for (const [exts, icon, cls] of MAP) if (exts.includes(ext)) return { icon, cls };
-  return { icon: 'i-filetext', cls: 'def' };
-}
-
-function telegramFileIcon(name) {
-  const ext = (name.split('.').pop() || '').toLowerCase();
-  if (['mp3', 'm4a', 'ogg', 'opus', 'wav', 'flac', 'aac', 'wma'].includes(ext)) return '🎵';
-  if (['mp4', 'mkv', 'webm', 'mov', 'avi', 'm4v'].includes(ext)) return '🎬';
-  if (['zip', 'rar', '7z', 'tar', 'gz', 'tgz'].includes(ext)) return '🗜️';
-  if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'svg'].includes(ext)) return '🖼️';
-  if (['pdf'].includes(ext)) return '📕';
-  if (['doc', 'docx', 'txt', 'rtf', 'odt'].includes(ext)) return '📝';
-  if (['xls', 'xlsx', 'csv', 'ods'].includes(ext)) return '📊';
-  if (['ppt', 'pptx', 'odp'].includes(ext)) return '📽️';
-  if (['iso', 'img', 'dmg'].includes(ext)) return '💿';
-  if (['apk', 'exe', 'msi'].includes(ext)) return '🤖';
-  if (['js', 'ts', 'html', 'css', 'json', 'py', 'java', 'cpp', 'c', 'rs', 'go', 'php', 'rb', 'sql'].includes(ext)) return '💻';
-  if (['torrent'].includes(ext)) return '🧲';
-  if (['epub', 'mobi'].includes(ext)) return '📚';
-  return '📄';
+  return { icon: 'file', cls: 'def' };
 }
 
 function updateTelegramCloudUI() {
@@ -266,21 +250,52 @@ function tgGetPins() {
 function tgSetPins(pins) {
   try { localStorage.setItem('td-tg-pins', JSON.stringify(pins)); } catch (e) {}
 }
-const TG_FOLDER_COLORS = ['#3b82f6','#8b5cf6','#ec4899','#ef4444','#f97316','#eab308','#22c55e','#14b8a6','#06b6d4','#64748b'];
-// Ícones Lucide pra pastas (substituem os emojis antigos — emojis salvos continuam funcionando)
+const TG_FOLDER_COLORS = [
+  '#3b82f6','#60a5fa','#38bdf8','#22d3ee','#2dd4bf','#34d399','#4ade80','#a3e635',
+  '#eab308','#facc15','#fb923c','#f97316','#f43f5e','#ef4444','#f87171','#ec4899',
+  '#f472b6','#e879f9','#c084fc','#a78bfa','#818cf8','#6366f1','#8b5cf6','#64748b'
+];
+// Gradientes prontos pra cor da pasta (CSS gradient)
+const TG_FOLDER_GRADIENTS = [
+  'linear-gradient(135deg,#0ea5e9,#6366f1)',
+  'linear-gradient(135deg,#22d3ee,#a855f7)',
+  'linear-gradient(135deg,#f97316,#ec4899)',
+  'linear-gradient(135deg,#ec4899,#8b5cf6)',
+  'linear-gradient(135deg,#22c55e,#0d9488)',
+  'linear-gradient(135deg,#eab308,#f97316)',
+  'linear-gradient(135deg,#ef4444,#f97316)',
+  'linear-gradient(135deg,#8b5cf6,#ec4899)',
+  'linear-gradient(135deg,#6366f1,#ec4899)',
+  'linear-gradient(135deg,#14b8a6,#3b82f6)'
+];
+// Ícones Lucide pra pastas + imagens 3D (assets/icons-3d/*.png, pacote CC0 3dicons)
 const TG_FOLDER_ICONS = ['folder','folder-open','music','film','image','file-text','archive','book-open','briefcase','gamepad-2','heart','star','layout-grid'];
+const TG_FOLDER_ICONS_3D = ['folder','new-folder','fav-folder','file','file-text','file-fav','file-plus','picture','notebook','explorer'];
 // Renderiza ícone Lucide como SVG inline (stroke=currentColor, herda cor do card)
 function tgLucide(name, cls = '') {
   const inner = (typeof LUCIDE !== 'undefined' && LUCIDE[name]) || LUCIDE.folder;
   return `<svg class="tg-lucide ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 }
-// Ícone de pasta: se for nome Lucide → SVG; senão → emoji/texto legado
+// Ícone de pasta: 'img:nome' → PNG 3D; nome Lucide → SVG; senão → emoji/texto legado
 function tgFolderIconHtml(iconName) {
+  if (iconName && iconName.startsWith('img:')) {
+    return `<img class="tg-fc-3d" src="../assets/icons-3d/${iconName.slice(4)}.png" alt="" draggable="false">`;
+  }
   if (iconName && typeof LUCIDE !== 'undefined' && LUCIDE[iconName]) return tgLucide(iconName);
   return iconName || tgLucide('folder');
 }
 
 function tgFileUrl(p) { return 'file:///' + String(p).replace(/\\/g, '/'); }
+
+// Botão de ação com ícone Lucide (substitui emojis)
+function tgActBtn(iconName, title, fn, extraCls = '') {
+  const b = document.createElement('button');
+  b.className = 'btn-ghost btn-xs tg-act-btn' + (extraCls ? ' ' + extraCls : '');
+  b.innerHTML = tgLucide(iconName, 'tg-lucide-btn');
+  b.title = title;
+  b.onclick = fn;
+  return b;
+}
 
 // Seletor de estilo da pasta: cores + emojis
 function showFolderStylePicker(folderPath, currentIcon) {
@@ -291,10 +306,11 @@ function showFolderStylePicker(folderPath, currentIcon) {
   box.innerHTML = `<div class="tg-style-title">Estilo da pasta</div>`;
   const colorsRow = document.createElement('div');
   colorsRow.className = 'tg-style-colors';
-  TG_FOLDER_COLORS.forEach(c => {
+  [...TG_FOLDER_COLORS, ...TG_FOLDER_GRADIENTS].forEach(c => {
     const dot = document.createElement('span');
     dot.className = 'tg-color-dot';
     dot.style.background = c;
+    if (c.startsWith('linear-gradient')) dot.classList.add('tg-color-grad');
     dot.onclick = async () => { await api.telegramSetFolderColor(folderPath, c); ov.remove(); renderTelegramFiles(); };
     colorsRow.appendChild(dot);
   });
@@ -313,7 +329,21 @@ function showFolderStylePicker(folderPath, currentIcon) {
     s.onclick = async () => { await api.telegramSetFolderIcon(folderPath, em); ov.remove(); renderTelegramFiles(); };
     emojisRow.appendChild(s);
   });
-  box.append(colorsRow, emojisRow);
+  const sep3d = document.createElement('div');
+  sep3d.className = 'tg-style-sep';
+  sep3d.textContent = '3D';
+  box.append(colorsRow, emojisRow, sep3d);
+  const row3d = document.createElement('div');
+  row3d.className = 'tg-style-emojis';
+  TG_FOLDER_ICONS_3D.forEach(ic => {
+    const val = 'img:' + ic;
+    const s = document.createElement('span');
+    s.className = 'tg-emoji-opt tg-emoji-3d' + (val === currentIcon ? ' active' : '');
+    s.innerHTML = `<img src="../assets/icons-3d/${ic}.png" alt="${ic}" draggable="false">`;
+    s.onclick = async () => { await api.telegramSetFolderIcon(folderPath, val); ov.remove(); renderTelegramFiles(); };
+    row3d.appendChild(s);
+  });
+  box.appendChild(row3d);
   ov.appendChild(box);
   ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
   document.body.appendChild(ov);
@@ -328,7 +358,7 @@ async function showTgSendPicker(fileIds, mode = 'files', folderPath = '') {
   ov.className = 'tg-style-overlay';
   const box = document.createElement('div');
   box.className = 'tg-style-box tg-send-picker';
-  box.innerHTML = `<div class="tg-style-title">📨 Enviar ${mode === 'folder' ? `pasta "${folderPath}" (.zip)` : `${fileIds.length} arquivo(s)`} para:</div>`;
+  box.innerHTML = `<div class="tg-style-title">${tgLucide('send', 'tg-lucide-btn')} Enviar ${mode === 'folder' ? `pasta "${folderPath}" (.zip)` : `${fileIds.length} arquivo(s)`} para:</div>`;
   if (!chats.length) {
     box.innerHTML += `<div class="maintenance-message" style="margin:8px 0">Nenhum destino conhecido ainda.<br/>Mande /start pro bot no privado ou /grupo Nome dentro do grupo.</div>`;
   }
@@ -365,12 +395,89 @@ async function showTgSendPicker(fileIds, mode = 'files', folderPath = '') {
 const PREVIEW_IMG_EXT = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.svg', '.avif'];
 const PREVIEW_AUD_EXT = ['.mp3', '.m4a', '.ogg', '.opus', '.wav', '.flac', '.aac'];
 const PREVIEW_VID_EXT = ['.mp4', '.mkv', '.webm', '.mov', '.avi', '.m4v'];
+const PREVIEW_PDF_EXT = ['.pdf'];
 function previewKindOf(name) {
   const ext = (String(name || '').match(/\.[a-z0-9]+$/i) || [''])[0].toLowerCase();
   if (PREVIEW_IMG_EXT.includes(ext)) return 'img';
   if (PREVIEW_AUD_EXT.includes(ext)) return 'aud';
   if (PREVIEW_VID_EXT.includes(ext)) return 'vid';
+  if (PREVIEW_PDF_EXT.includes(ext)) return 'pdf';
   return null;
+}
+
+// PDF.js lazy-load (só carrega quando um PDF é aberto)
+let _pdfJsPromise = null;
+function ensurePdfJs() {
+  if (window.pdfjsLib) return Promise.resolve();
+  if (!_pdfJsPromise) {
+    _pdfJsPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = '../node_modules/pdfjs-dist/legacy/build/pdf.min.js';
+      s.onload = () => {
+        try {
+          pdfjsLib.GlobalWorkerOptions.workerSrc = '../node_modules/pdfjs-dist/legacy/build/pdf.worker.min.js';
+          resolve();
+        } catch (e) { reject(e); }
+      };
+      s.onerror = () => reject(new Error('Falha ao carregar pdf.js'));
+      document.head.appendChild(s);
+    });
+  }
+  return _pdfJsPromise;
+}
+
+// Renderiza PDF em modo "leitor": páginas empilhadas, render lazy via IntersectionObserver
+async function renderCloudPdf(container, filePath, fileName) {
+  await ensurePdfJs();
+  const fs = require('fs');
+  const data = new Uint8Array(fs.readFileSync(filePath));
+  const pdf = await pdfjsLib.getDocument({ data }).promise;
+  container.innerHTML = '';
+  const wrap = document.createElement('div');
+  wrap.className = 'tg-pdf-wrap';
+  const head = document.createElement('div');
+  head.className = 'tg-pdf-head';
+  head.textContent = `${fileName} — ${pdf.numPages} página(s)`;
+  wrap.appendChild(head);
+  const pagesBox = document.createElement('div');
+  pagesBox.className = 'tg-pdf-pages';
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      io.unobserve(en.target);
+      renderPdfPage(pdf, en.target).catch(() => en.target.remove());
+    });
+  }, { root: pagesBox, rootMargin: '400px' });
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const slot = document.createElement('div');
+    slot.className = 'tg-pdf-slot';
+    slot.dataset.page = p;
+    const ph = document.createElement('div');
+    ph.className = 'maintenance-message';
+    ph.textContent = `Página ${p}...`;
+    slot.appendChild(ph);
+    io.observe(slot);
+    pagesBox.appendChild(slot);
+  }
+  wrap.appendChild(pagesBox);
+  container.appendChild(wrap);
+  return () => { try { io.disconnect(); pdf.destroy(); } catch (e) {} };
+}
+
+async function renderPdfPage(pdf, slot) {
+  const num = parseInt(slot.dataset.page, 10);
+  const page = await pdf.getPage(num);
+  const base = page.getViewport({ scale: 1 });
+  const boxWidth = slot.clientWidth || 600;
+  const scale = Math.min(2, Math.max(0.5, boxWidth / base.width));
+  const vp = page.getViewport({ scale });
+  slot.innerHTML = '';
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.floor(vp.width);
+  canvas.height = Math.floor(vp.height);
+  canvas.className = 'tg-pdf-canvas';
+  slot.appendChild(canvas);
+  await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
 }
 
 async function showTelegramPreview(f) {
@@ -437,7 +544,7 @@ async function showTelegramPreview(f) {
     if (!res || !res.success) {
       body.innerHTML = `<div class="maintenance-message">${(res && res.message) || 'Não foi possível pré-visualizar.'}</div>`;
       const b = document.createElement('button');
-      b.className = 'btn-primary'; b.textContent = '⬇ Baixar';
+      b.className = 'btn-primary tg-act-btn'; b.innerHTML = tgLucide('download', 'tg-lucide-btn') + ' Baixar';
       b.onclick = async () => { b.disabled = true; await api.telegramDownloadFile(f2.id); b.disabled = false; };
       body.appendChild(b);
       updateNav();
@@ -464,10 +571,21 @@ async function showTelegramPreview(f) {
       img.src = url; img.className = 'tg-mv-img'; img.alt = f2.fileName;
       img.addEventListener('click', () => img.classList.toggle('zoom'));
       body.appendChild(img);
+    } else if (k === 'pdf') {
+      body.innerHTML = '<div class="maintenance-message">Abrindo PDF...</div>';
+      try {
+        await renderCloudPdf(body, res.path, f2.fileName);
+      } catch (e) {
+        body.innerHTML = `<div class="maintenance-message">Erro ao abrir PDF: ${(e && e.message) || e}</div>`;
+        const b = document.createElement('button');
+        b.className = 'btn-primary tg-act-btn'; b.innerHTML = tgLucide('download', 'tg-lucide-btn') + ' Baixar';
+        b.onclick = async () => { b.disabled = true; const r = await api.telegramDownloadFile(f2.id); b.disabled = false; if (r && r.success) alert(`Salvo em: ${r.path}`); };
+        body.appendChild(b);
+      }
     } else {
       body.innerHTML = '<div class="maintenance-message">Pré-visualização não disponível para este tipo.</div>';
       const b = document.createElement('button');
-      b.className = 'btn-primary'; b.textContent = '⬇ Baixar';
+      b.className = 'btn-primary tg-act-btn'; b.innerHTML = tgLucide('download', 'tg-lucide-btn') + ' Baixar';
       b.onclick = async () => { b.disabled = true; const r = await api.telegramDownloadFile(f2.id); b.disabled = false; if (r && r.success) alert(`Salvo em: ${r.path}`); };
       body.appendChild(b);
     }
@@ -510,7 +628,16 @@ async function renderTelegramFiles() {
         card.dataset.folderPath = pathVal;
         card.innerHTML = `<div class="tg-fc-icon">${icon}</div><div class="tg-fc-name" title="${title || name}">${name}</div><div class="tg-fc-sub">${sub}</div>`;
         card.title = title || name;
-        if (pathVal && folderColors[pathVal]) card.style.setProperty('--fc-color', folderColors[pathVal]);
+        if (pathVal && folderColors[pathVal]) {
+          const fc = folderColors[pathVal];
+          if (fc.startsWith('linear-gradient')) {
+            card.style.setProperty('--fc-grad', fc);
+            const m = fc.match(/#[0-9a-fA-F]{3,8}/);
+            card.style.setProperty('--fc-color', m ? m[0] : 'var(--accent, #4a9eff)');
+          } else {
+            card.style.setProperty('--fc-color', fc);
+          }
+        }
         card.addEventListener('click', (e) => {
           if (e.target.closest('.tg-folder-zip')) return;
           tgFolderPath = pathVal;
@@ -573,22 +700,22 @@ async function renderTelegramFiles() {
         const icon = tgFolderIconHtml(folderIcons[cp]);
         const acts = document.createElement('div');
         acts.className = 'tg-fc-actions';
-        const mkAct = (txt, ttl, fn) => { const s = document.createElement('span'); s.className = 'tg-folder-zip'; s.textContent = txt; s.title = ttl; s.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); return s; };
+        const mkAct = (icon, ttl, fn, active) => { const s = document.createElement('span'); s.className = 'tg-folder-zip' + (active ? ' tg-act-on' : ''); s.innerHTML = tgLucide(icon, 'tg-lucide-btn'); s.title = ttl; s.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); return s; };
         acts.append(
-          mkAct('⬇', 'Baixar pasta como .zip', async () => { const r = await api.telegramDownloadFolder(cp); if (r && r.success) alert(`Pasta salva em:\n${r.path}`); else if (!(r && r.canceled)) alert(r && r.message || 'Falha'); }),
-          mkAct('📦', 'Enviar pasta como .zip pra um destino', () => showTgSendPicker([], 'folder', cp)),
-          mkAct('✎', 'Renomear', async () => { const nn = await tdPrompt('Novo nome:', seg); if (nn && nn.trim()) { await api.telegramRenameFolder(cp, cp.slice(0, cp.length - seg.length) + nn.trim()); renderTelegramFiles(); } }),
-          mkAct('🎨', 'Estilo (cor/ícone)', () => showFolderStylePicker(cp, icon)),
-          mkAct(favs.folders.includes(cp) ? '★' : '☆', 'Favoritar', async () => { await api.telegramToggleFavorite('folder', cp); renderTelegramFiles(); }),
-          mkAct(pins.includes(cp) ? '📌' : '📍', pins.includes(cp) ? 'Desafixar do topo' : 'Fixar no topo', async () => {
+          mkAct('download', 'Baixar pasta como .zip', async () => { const r = await api.telegramDownloadFolder(cp); if (r && r.success) alert(`Pasta salva em:\n${r.path}`); else if (!(r && r.canceled)) alert(r && r.message || 'Falha'); }),
+          mkAct('package', 'Enviar pasta como .zip pra um destino', () => showTgSendPicker([], 'folder', cp)),
+          mkAct('pencil', 'Renomear', async () => { const nn = await tdPrompt('Novo nome:', seg); if (nn && nn.trim()) { await api.telegramRenameFolder(cp, cp.slice(0, cp.length - seg.length) + nn.trim()); renderTelegramFiles(); } }),
+          mkAct('palette', 'Estilo (cor/ícone)', () => showFolderStylePicker(cp, icon)),
+          mkAct('star', 'Favoritar', async () => { await api.telegramToggleFavorite('folder', cp); renderTelegramFiles(); }, favs.folders.includes(cp)),
+          mkAct('pin', pins.includes(cp) ? 'Desafixar do topo' : 'Fixar no topo', async () => {
             const p2 = tgGetPins();
             const i = p2.indexOf(cp);
             if (i >= 0) p2.splice(i, 1); else p2.push(cp);
             tgSetPins(p2); renderTelegramFiles();
-          }),
-          mkAct('🗑', 'Excluir pasta', async () => { if (confirm(`Excluir "${cp}" e todos os arquivos?`)) { await api.telegramDeleteFolder(cp); if (tgFolderPath.startsWith(cp)) tgFolderPath = ''; renderTelegramFiles(); } })
+          }, pins.includes(cp)),
+          mkAct('trash-2', 'Excluir pasta', async () => { if (confirm(`Excluir "${cp}" e todos os arquivos?`)) { await api.telegramDeleteFolder(cp); if (tgFolderPath.startsWith(cp)) tgFolderPath = ''; renderTelegramFiles(); } })
         );
-        foldersBar.appendChild(mkCard(icon, (pins.includes(cp) ? '📌 ' : '') + seg, `${countUnder(cp)} itens`, cp, `Pasta: ${cp}`, acts, true));
+        foldersBar.appendChild(mkCard(icon, (pins.includes(cp) ? tgLucide('pin', 'tg-pin-ico') + ' ' : '') + seg, `${countUnder(cp)} itens`, cp, `Pasta: ${cp}`, acts, true));
       });
       const trashCount = allFiles.filter(f => f.trashDate).length;
       // Favoritos
@@ -738,9 +865,10 @@ async function renderTelegramFiles() {
         row.appendChild(cb);
       }
       const icon = document.createElement('span');
-      icon.className = 'telegram-file-icon';
+      icon.className = 'telegram-file-icon tg-file-badge';
       const fi = telegramFileIconSvg(f.fileName);
-      icon.innerHTML = `<svg class="icon tg-ico-${fi.cls}" aria-hidden="true"><use href="#${fi.icon}"/></svg>`;
+      icon.classList.add('tg-ico-' + fi.cls);
+      icon.innerHTML = tgLucide(fi.icon);
       const info = document.createElement('div');
       info.className = 'telegram-file-info';
       const name = document.createElement('div');
@@ -757,26 +885,15 @@ async function renderTelegramFiles() {
       const acts = document.createElement('div');
       acts.className = 'tg-row-acts';
       if (tgView === 'trash') {
-        const res = document.createElement('button');
-        res.className = 'btn-ghost btn-xs'; res.textContent = '↩'; res.title = 'Restaurar';
-        res.onclick = async () => { await api.telegramRestoreFile(f.id); renderTelegramFiles(); };
-        const pur = document.createElement('button');
-        pur.className = 'btn-ghost btn-xs tg-folder-del'; pur.textContent = '✖'; pur.title = 'Excluir para sempre';
-        pur.onclick = async () => { if (confirm(`Excluir "${f.fileName}" permanentemente?`)) { await api.telegramDeleteForever(f.id); renderTelegramFiles(); } };
+        const res = tgActBtn('rotate-ccw', 'Restaurar', async () => { await api.telegramRestoreFile(f.id); renderTelegramFiles(); });
+        const pur = tgActBtn('x', 'Excluir para sempre', async () => { if (confirm(`Excluir "${f.fileName}" permanentemente?`)) { await api.telegramDeleteForever(f.id); renderTelegramFiles(); } }, 'tg-folder-del');
         acts.append(res, pur);
       } else {
-        const dl = document.createElement('button');
-        dl.className = 'btn-ghost btn-xs telegram-file-dl'; dl.textContent = '⬇'; dl.title = 'Baixar da nuvem';
-        dl.onclick = async () => { dl.disabled = true; const r = await api.telegramDownloadFile(f.id); if (r && r.success) alert(`Salvo em: ${r.path}`); else if (!(r && r.canceled)) alert(r && r.message || 'Falha'); dl.disabled = false; };
-        const del = document.createElement('button');
-        del.className = 'btn-ghost btn-xs telegram-file-del'; del.textContent = '🗑'; del.title = 'Mover para lixeira';
-        del.onclick = async () => { del.disabled = true; await api.telegramDeleteFile(f.id); tgSelected.delete(f.id); renderTelegramFiles(); };
-        const fav = document.createElement('button');
-        fav.className = 'btn-ghost btn-xs'; fav.textContent = favs.files.includes(f.id) ? '★' : '☆'; fav.title = 'Favoritar';
-        fav.onclick = async () => { await api.telegramToggleFavorite('file', f.id); renderTelegramFiles(); };
-        const share = document.createElement('button');
-        share.className = 'btn-ghost btn-xs'; share.textContent = '🔗'; share.title = 'Copiar link do Telegram';
-        share.onclick = async () => {
+        const dl = tgActBtn('download', 'Baixar da nuvem', async (e) => { const b = e.currentTarget; b.disabled = true; const r = await api.telegramDownloadFile(f.id); if (r && r.success) alert(`Salvo em: ${r.path}`); else if (!(r && r.canceled)) alert(r && r.message || 'Falha'); b.disabled = false; }, 'telegram-file-dl');
+        const del = tgActBtn('trash-2', 'Mover para lixeira', async (e) => { const b = e.currentTarget; b.disabled = true; await api.telegramDeleteFile(f.id); tgSelected.delete(f.id); renderTelegramFiles(); }, 'telegram-file-del');
+        const fav = tgActBtn('star', favs.files.includes(f.id) ? 'Remover dos favoritos' : 'Favoritar', async () => { await api.telegramToggleFavorite('file', f.id); renderTelegramFiles(); });
+        fav.classList.toggle('tg-fav-on', favs.files.includes(f.id));
+        const share = tgActBtn('link-2', 'Copiar link do Telegram', async () => {
           const cfg = await api.getTelegramConfig();
           if (cfg && cfg.chatType === 'group' || cfg && cfg.chatType === 'supergroup') {
             const internal = String(cfg.chatId || '').replace(/^-100/, '');
@@ -785,15 +902,11 @@ async function renderTelegramFiles() {
           } else {
             alert('Links públicos só funcionam quando os arquivos estão em um GRUPO do Telegram.\nPara compartilhar, mova os arquivos para uma pasta e envie /start no grupo do bot.');
           }
-        };
-        const priv = document.createElement('button');
-        priv.className = 'btn-ghost btn-xs'; priv.textContent = '📨'; priv.title = 'Enviar cópia pra um destino';
-        priv.onclick = (e) => { e.stopPropagation(); showTgSendPicker([f.id]); };
+        });
+        const priv = tgActBtn('send', 'Enviar cópia pra um destino', (e) => { e.stopPropagation(); showTgSendPicker([f.id]); });
         // Botão de preview explícito para arquivos de mídia
         if (previewKindOf(f.fileName)) {
-          const pv = document.createElement('button');
-          pv.className = 'btn-ghost btn-xs'; pv.textContent = '👁'; pv.title = 'Pré-visualizar';
-          pv.onclick = (e) => { e.stopPropagation(); showTelegramPreview(f).catch(err => alert('Erro no preview: ' + (err && err.message || err))); };
+          const pv = tgActBtn('eye', 'Pré-visualizar', (e) => { e.stopPropagation(); showTelegramPreview(f).catch(err => alert('Erro no preview: ' + (err && err.message || err))); });
           acts.appendChild(pv);
         }
         acts.append(dl, fav, share, priv, del);
@@ -833,7 +946,7 @@ async function renderTelegramFiles() {
       // Maiores arquivos (top 5)
       const topFiles = [...active].sort((a, b) => (b.size || 0) - (a.size || 0)).slice(0, 5);
       const fileRows = topFiles.map(f =>
-        `<div class="tg-stat-row"><span class="tg-stat-name" title="${f.fileName}">📄 ${f.fileName}</span><span class="tg-stat-val">${formatBytes(f.size)}</span></div>`
+        `<div class="tg-stat-row"><span class="tg-stat-name" title="${f.fileName}">${tgLucide('file', 'tg-lucide-btn')} ${f.fileName}</span><span class="tg-stat-val">${formatBytes(f.size)}</span></div>`
       ).join('');
       storageBar.innerHTML = `
         <div class="tg-storage-head"><span>☁️ Armazenamento</span><span>${formatBytes(usedAll)}</span></div>
@@ -859,7 +972,7 @@ function updateTgBulkBar() {
   cnt.className = 'tg-bulk-count';
   cnt.textContent = `${tgSelected.size} selecionado(s)`;
   const mvBtn = document.createElement('button');
-  mvBtn.className = 'btn-secondary btn-xs'; mvBtn.textContent = '📁 Mover';
+  mvBtn.className = 'btn-secondary btn-xs tg-act-btn'; mvBtn.innerHTML = tgLucide('folder-input', 'tg-lucide-btn') + ' Mover';
   mvBtn.onclick = async () => {
     const dest = await tdPrompt('Mover para a pasta (vazio = Sem pasta):');
     if (dest === null) return;
@@ -867,14 +980,14 @@ function updateTgBulkBar() {
     tgSelected.clear(); renderTelegramFiles();
   };
   const delBtn = document.createElement('button');
-  delBtn.className = 'btn-secondary btn-xs'; delBtn.textContent = '🗑 Lixeira';
+  delBtn.className = 'btn-secondary btn-xs tg-act-btn'; delBtn.innerHTML = tgLucide('trash-2', 'tg-lucide-btn') + ' Lixeira';
   delBtn.onclick = async () => {
     if (!confirm(`Mover ${tgSelected.size} arquivo(s) para a lixeira?`)) return;
     for (const id of [...tgSelected]) await api.telegramDeleteFile(id);
     tgSelected.clear(); renderTelegramFiles();
   };
   const dlBtn = document.createElement('button');
-  dlBtn.className = 'btn-secondary btn-xs'; dlBtn.textContent = '⬇ Baixar';
+  dlBtn.className = 'btn-secondary btn-xs tg-act-btn'; dlBtn.innerHTML = tgLucide('download', 'tg-lucide-btn') + ' Baixar';
   dlBtn.onclick = async () => {
     dlBtn.disabled = true; dlBtn.textContent = '⏳ Baixando...';
     const onProg = (p) => { if (p && p.total) dlBtn.textContent = `⏳ ${p.done}/${p.total}`; };
@@ -888,14 +1001,14 @@ function updateTgBulkBar() {
       } else alert(r && r.message || 'Falha no download em massa');
     } finally {
       api.off?.('telegram-download-progress', onProg);
-      dlBtn.disabled = false; dlBtn.textContent = '⬇ Baixar';
+      dlBtn.disabled = false; dlBtn.innerHTML = tgLucide('download', 'tg-lucide-btn') + ' Baixar';
     }
   };
   const privBtn = document.createElement('button');
-  privBtn.className = 'btn-secondary btn-xs'; privBtn.textContent = '📨 Enviar cópia';
+  privBtn.className = 'btn-secondary btn-xs tg-act-btn'; privBtn.innerHTML = tgLucide('send', 'tg-lucide-btn') + ' Enviar cópia';
   privBtn.onclick = () => showTgSendPicker([...tgSelected]);
   const clrBtn = document.createElement('button');
-  clrBtn.className = 'btn-ghost btn-xs'; clrBtn.textContent = '✕';
+  clrBtn.className = 'btn-ghost btn-xs tg-act-btn'; clrBtn.innerHTML = tgLucide('x', 'tg-lucide-btn'); clrBtn.title = 'Limpar seleção';
   clrBtn.onclick = () => { tgSelected.clear(); renderTelegramFiles(); };
   bar.append(cnt, dlBtn, privBtn, mvBtn, delBtn, clrBtn);
 }

@@ -437,7 +437,40 @@ async function renderCloudPdf(container, filePath, fileName) {
   wrap.className = 'tg-pdf-wrap';
   const head = document.createElement('div');
   head.className = 'tg-pdf-head';
-  head.textContent = `${fileName} — ${pdf.numPages} página(s)`;
+  const titleSpan = document.createElement('span');
+  titleSpan.className = 'tg-pdf-title';
+  titleSpan.textContent = `${fileName} — ${pdf.numPages} página(s)`;
+  const zoomBox = document.createElement('span');
+  zoomBox.className = 'tg-pdf-zoom';
+  const state = { zoom: 1 };
+  const mkZoomBtn = (label, title, fn) => {
+    const b = document.createElement('button');
+    b.className = 'tg-pdf-zbtn'; b.textContent = label; b.title = title;
+    b.onclick = fn; return b;
+  };
+  const zoomLbl = document.createElement('span');
+  zoomLbl.className = 'tg-pdf-zlbl';
+  const applyZoom = (z) => {
+    state.zoom = Math.min(4, Math.max(0.4, z));
+    zoomLbl.textContent = Math.round(state.zoom * 100) + '%';
+    // re-renderiza: volta todos os slots pro placeholder e re-observa
+    pagesBox.querySelectorAll('.tg-pdf-slot').forEach(slot => {
+      const p = parseInt(slot.dataset.page, 10);
+      slot.innerHTML = '';
+      const ph = document.createElement('div');
+      ph.className = 'maintenance-message';
+      ph.textContent = `Página ${p}...`;
+      slot.appendChild(ph);
+      io.observe(slot);
+    });
+  };
+  zoomBox.append(
+    mkZoomBtn('−', 'Reduzir', () => applyZoom(state.zoom - 0.2)),
+    zoomLbl,
+    mkZoomBtn('＋', 'Ampliar', () => applyZoom(state.zoom + 0.2)),
+    mkZoomBtn('⤢', 'Ajustar à largura', () => applyZoom(1))
+  );
+  head.append(titleSpan, zoomBox);
   wrap.appendChild(head);
   const pagesBox = document.createElement('div');
   pagesBox.className = 'tg-pdf-pages';
@@ -445,7 +478,7 @@ async function renderCloudPdf(container, filePath, fileName) {
     entries.forEach(en => {
       if (!en.isIntersecting) return;
       io.unobserve(en.target);
-      renderPdfPage(pdf, en.target).catch(() => en.target.remove());
+      renderPdfPage(pdf, en.target, state.zoom).catch(() => en.target.remove());
     });
   }, { root: pagesBox, rootMargin: '400px' });
   for (let p = 1; p <= pdf.numPages; p++) {
@@ -461,15 +494,16 @@ async function renderCloudPdf(container, filePath, fileName) {
   }
   wrap.appendChild(pagesBox);
   container.appendChild(wrap);
+  zoomLbl.textContent = '100%';
   return () => { try { io.disconnect(); pdf.destroy(); } catch (e) {} };
 }
 
-async function renderPdfPage(pdf, slot) {
+async function renderPdfPage(pdf, slot, zoom = 1) {
   const num = parseInt(slot.dataset.page, 10);
   const page = await pdf.getPage(num);
   const base = page.getViewport({ scale: 1 });
   const boxWidth = slot.clientWidth || 600;
-  const scale = Math.min(2, Math.max(0.5, boxWidth / base.width));
+  const scale = Math.min(4, Math.max(0.4, (boxWidth / base.width) * zoom));
   const vp = page.getViewport({ scale });
   slot.innerHTML = '';
   const canvas = document.createElement('canvas');

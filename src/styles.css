@@ -4931,3 +4931,16 @@ body.transparent-mode .nav {
   border-radius: 4px;
   box-shadow: 0 2px 12px rgba(0,0,0,.35);
 }
+
+/* ===== Zoom do visualizador de PDF ===== */
+.tg-pdf-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tg-pdf-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tg-pdf-zoom { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.tg-pdf-zbtn {
+  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15);
+  color: var(--text, #eee); border-radius: 6px; font-size: 13px;
+  width: 24px; height: 22px; cursor: pointer; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.tg-pdf-zbtn:hover { background: rgba(255,255,255,.16); }
+.tg-pdf-zlbl { font-size: 11px; min-width: 38px; text-align: center; color: var(--text-dim, #9aa4b2); }

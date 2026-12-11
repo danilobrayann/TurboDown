@@ -93,6 +93,7 @@ const setCookiesBrowser = document.getElementById('set-cookies-browser');
 const setDiscordEnabled  = document.getElementById('set-discord-enabled');
 const setDiscordClientId = document.getElementById('set-discord-client-id');
 const setAdblockEnabled  = document.getElementById('set-adblock-enabled');
+const setShieldsEnabled  = document.getElementById('set-shields-enabled');
 const setYoutubeAnon     = document.getElementById('set-youtube-anon');
 const setSponsorblock    = document.getElementById('set-sponsorblock');
 const googleAccountStatus = document.getElementById('google-account-status');
@@ -2358,6 +2359,11 @@ setDiscordClientId.addEventListener('change', saveDiscordSettings);
 setAdblockEnabled.addEventListener('change', async () => {
   await api.setAdblock(setAdblockEnabled.checked);
 });
+if (setShieldsEnabled) {
+  setShieldsEnabled.addEventListener('change', async () => {
+    await api.setGoogleShields(setShieldsEnabled.checked);
+  });
+}
 
 if (setYoutubeAnon) {
   setYoutubeAnon.addEventListener('change', async () => {
@@ -3105,6 +3111,9 @@ async function init() {
 
   const adblockStatus = await api.getAdblockStatus();
   if (adblockStatus) setAdblockEnabled.checked = Boolean(adblockStatus.enabled);
+
+  const shieldsStatus = await api.getGoogleShieldStatus();
+  if (shieldsStatus && setShieldsEnabled) setShieldsEnabled.checked = Boolean(shieldsStatus.enabled);
 
   const ytAnon = await api.getYoutubeAnonymous();
   if (setYoutubeAnon) setYoutubeAnon.checked = Boolean(ytAnon);

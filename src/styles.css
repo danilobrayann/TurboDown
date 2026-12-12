@@ -4919,3 +4919,15 @@ body.transparent-mode .nav {
 }
 .tg-pdf-zbtn:hover { background: rgba(255,255,255,.16); }
 .tg-pdf-zlbl { font-size: 11px; min-width: 38px; text-align: center; color: var(--text-dim, #9aa4b2); }
+
+/* ===== Picker de mover: pastas em grade ===== */
+.tg-move-picker { min-width: 340px; max-width: 460px; }
+.tg-move-picker .tg-send-dest {
+  display: inline-flex; width: auto; min-width: 0;
+  margin: 0 6px 6px 0; padding: 8px 12px;
+  max-width: 100%;
+}
+.tg-move-picker .tg-send-name {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  max-width: 180px;
+}

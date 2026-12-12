@@ -359,7 +359,7 @@ async function showTgMovePicker(fileIds) {
   const ov = document.createElement('div');
   ov.className = 'tg-style-overlay';
   const box = document.createElement('div');
-  box.className = 'tg-style-box tg-send-picker';
+  box.className = 'tg-style-box tg-send-picker tg-move-picker';
   box.innerHTML = `<div class="tg-style-title">${tgLucide('folder-input', 'tg-lucide-btn')} Mover ${fileIds.length} arquivo(s) para:</div>`;
   const mkDest = (label, pathVal, ico) => {
     const b = document.createElement('button');

@@ -8,14 +8,14 @@ window.tdRandomMascot = function () {
   const cor = cores[Math.floor(Math.random() * cores.length)];
   if (Math.random() < 0.6) {
     const n = String(1 + Math.floor(Math.random() * 13)).padStart(2, '0');
-    return `../assets/mascote/expressoes/variacoes/expressao-${n}-${cor}.png`;
+    return `../assets/mascote/expressoes/variacoes/expressao-${n}-${cor}.webp`;
   }
   const bases = [
     '../assets/mascote/variacoes/mascote-robotico-neon-futurista',
     '../assets/mascote/variacoes/mascote-robo-neon-com-logo-d',
     '../assets/mascote/variacoes/cabeca-robotica-gamer-neon-vermelho'
   ];
-  return bases[Math.floor(Math.random() * bases.length)] + '-' + cor + '.png';
+  return bases[Math.floor(Math.random() * bases.length)] + '-' + cor + '.webp';
 };
 LUCIDE['app-window'] = '<rect x="2" y="4" width="20" height="16" rx="2" /> <path d="M10 4v4" /> <path d="M2 8h20" /> <path d="M6 4v4" />';
 LUCIDE['cpu'] = '<rect width="16" height="16" x="4" y="4" rx="2" /> <rect width="6" height="6" x="9" y="9" rx="1" /> <path d="M15 2v2" /> <path d="M15 20v2" /> <path d="M2 15h2" /> <path d="M2 9h2" /> <path d="M20 15h2" /> <path d="M20 9h2" /> <path d="M9 2v2" /> <path d="M9 20v2" />';

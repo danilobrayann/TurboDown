@@ -3178,7 +3178,7 @@ async function initAppIconCustomization() {
       card.setAttribute('data-id', variant.id);
 
       card.innerHTML = `
-        <img class="icon-variant-thumb" src="../assets/icons/logo-${variant.id}.png" alt="${variant.name}" />
+        <img class="icon-variant-thumb" src="../assets/icons/logo-${variant.id}.webp" alt="${variant.name}" />
         <span class="icon-variant-name">${variant.name}</span>
         <span class="icon-variant-badge">${variant.id === currentId ? 'Ativo' : 'Selecionar'}</span>
       `;
@@ -3195,7 +3195,7 @@ async function initAppIconCustomization() {
         const activeBadge = card.querySelector('.icon-variant-badge');
         if (activeBadge) activeBadge.textContent = 'Ativo';
 
-        const newLogoSrc = `../assets/icons/logo-${variant.id}.png?t=${Date.now()}`;
+        const newLogoSrc = `../assets/icons/logo-${variant.id}.webp?t=${Date.now()}`;
         if (titlebarIcon) titlebarIcon.src = newLogoSrc;
         if (sidebarLogoImg) sidebarLogoImg.src = newLogoSrc;
 

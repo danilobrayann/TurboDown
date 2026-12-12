@@ -908,7 +908,7 @@ async function renderTelegramFiles() {
         img.className = 'tg-empty-mascot';
         img.src = (typeof window.tdRandomMascot === 'function')
           ? window.tdRandomMascot()
-          : '../assets/mascote/variacoes/mascote-robotico-neon-futurista-azul.png';
+          : '../assets/mascote/variacoes/mascote-robotico-neon-futurista-azul.webp';
         img.alt = 'TurboDown';
         const msg = document.createElement('p');
         msg.className = 'maintenance-message';
@@ -1239,9 +1239,58 @@ document.getElementById('btn-tg-backup-index')?.addEventListener('click', async 
   btn.disabled = true; btn.textContent = '⏳';
   const r = await api.telegramBackupIndex();
   btn.disabled = false; btn.textContent = '💾';
-  if (r && r.success) alert('Índice da nuvem salvo no Telegram (turbodown-indice.json). Se formatar o PC, baixe esse arquivo e use Importar configurações.');
+  if (r && r.success) alert('Índice da nuvem salvo no Telegram (turbodown-indice.json) e uma cópia local foi guardada. Se formatar o PC, baixe esse arquivo e use Importar configurações.');
   else alert(r && r.message || 'Falha ao salvar índice');
 });
+
+// Botão restaurar: lista snapshots locais do índice e aplica o escolhido
+const btnRestore = document.getElementById('btn-tg-restore-index');
+if (btnRestore) {
+  btnRestore.innerHTML = tgLucide('clock', 'tg-lucide-btn');
+  btnRestore.title = 'Restaurar backup do índice (pastas, arquivos, favoritos)';
+  btnRestore.addEventListener('click', async () => {
+    const backups = await api.telegramListIndexBackups();
+    if (!backups || !backups.length) {
+      alert('Nenhum backup local encontrado.\n\nOs backups são gerados automaticamente a cada hora enquanto o app está aberto — ou clique em 💾 pra forçar um agora.');
+      return;
+    }
+    const ov = document.createElement('div');
+    ov.className = 'tg-style-overlay';
+    const box = document.createElement('div');
+    box.className = 'tg-style-box tg-move-box';
+    box.innerHTML = `<div class="tg-style-title">${tgLucide('clock', 'tg-lucide-btn')} Restaurar backup do índice</div>`;
+    const listEl = document.createElement('div');
+    listEl.className = 'tg-move-grid';
+    backups.forEach(b => {
+      const card = document.createElement('button');
+      card.className = 'tg-move-card';
+      const when = new Date(b.date);
+      card.innerHTML = `<div class="tg-move-ico">${tgLucide('upload', 'tg-lucide-btn')}</div>
+        <div class="tg-move-name"></div><div class="tg-move-sub"></div>`;
+      card.querySelector('.tg-move-name').textContent = when.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      card.querySelector('.tg-move-sub').textContent = `${(b.size / 1024).toFixed(0)} KB`;
+      card.onclick = async () => {
+        ov.remove();
+        card.disabled = true;
+        card.querySelector('.tg-move-sub').textContent = '⏳ Restaurando...';
+        const r = await api.telegramRestoreIndexBackup(b.file);
+        if (r && r.success) {
+          alert(`✅ Backup restaurado! ${r.sections} seções recuperadas (pastas, arquivos, favoritos, estilos).`);
+          renderTelegramFiles();
+        } else {
+          alert('❌ Falha ao restaurar: ' + (r && r.message || 'erro desconhecido'));
+          card.disabled = false;
+          card.querySelector('.tg-move-sub').textContent = `${(b.size / 1024).toFixed(0)} KB`;
+        }
+      };
+      listEl.appendChild(card);
+    });
+    box.appendChild(listEl);
+    ov.appendChild(box);
+    ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
+    document.body.appendChild(ov);
+  });
+}
 document.getElementById('btn-tg-settings')?.addEventListener('click', () => {
   document.getElementById('tg-config-modal')?.classList.remove('hidden');
 });

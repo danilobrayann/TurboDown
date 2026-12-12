@@ -540,6 +540,7 @@ async function backupTelegramIndex() {
       filename: 'turbodown-indice.json'
     });
     try { fs.unlinkSync(tmp); } catch (e) {}
+    saveLocalIndexSnapshot(snapshot);
     tgBackupLog('SUCESSO — índice enviado');
     return { success: true };
   } catch (e) {
@@ -549,6 +550,63 @@ async function backupTelegramIndex() {
 }
 
 ipcMain.handle('telegram-backup-index', () => backupTelegramIndex());
+
+// ===== Snapshots locais do índice (permite restaurar sem depender do Telegram) =====
+const INDEX_BACKUP_DIR = () => path.join(app.getPath('userData'), 'turbodown-backups');
+const INDEX_RESTORE_KEYS = ['telegramFiles', 'telegramFolders', 'telegramFolderIcons', 'telegramFolderColors', 'telegramFavorites', 'telegram.watchFolders'];
+
+function saveLocalIndexSnapshot(snapshot) {
+  try {
+    const dir = INDEX_BACKUP_DIR();
+    fs.mkdirSync(dir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const file = path.join(dir, `indice-${stamp}.json`);
+    fs.writeFileSync(file, JSON.stringify(snapshot, null, 2), 'utf8');
+    // Mantém só os 10 mais recentes
+    const all = fs.readdirSync(dir).filter(f => f.startsWith('indice-') && f.endsWith('.json')).sort();
+    while (all.length > 10) {
+      try { fs.unlinkSync(path.join(dir, all.shift())); } catch (e) {}
+    }
+  } catch (e) {
+    tgBackupLog(`snapshot local falhou: ${e.message}`);
+  }
+}
+
+ipcMain.handle('telegram-list-index-backups', () => {
+  try {
+    const dir = INDEX_BACKUP_DIR();
+    if (!fs.existsSync(dir)) return [];
+    return fs.readdirSync(dir)
+      .filter(f => f.startsWith('indice-') && f.endsWith('.json'))
+      .map(f => {
+        const st = fs.statSync(path.join(dir, f));
+        return { file: f, date: st.mtimeMs, size: st.size };
+      })
+      .sort((a, b) => b.date - a.date);
+  } catch (e) { return []; }
+});
+
+ipcMain.handle('telegram-restore-index-backup', (_e, { file } = {}) => {
+  try {
+    const name = path.basename(String(file || ''));
+    if (!/^indice-.*\.json$/.test(name)) return { success: false, message: 'Arquivo de backup inválido' };
+    const fp = path.join(INDEX_BACKUP_DIR(), name);
+    if (!fs.existsSync(fp)) return { success: false, message: 'Backup não encontrado' };
+    const data = JSON.parse(fs.readFileSync(fp, 'utf8'));
+    if (!data || data._kind !== 'cloud-index') return { success: false, message: 'Arquivo não é um índice TurboDown' };
+    let count = 0;
+    const restored = {};
+    for (const k of INDEX_RESTORE_KEYS) {
+      if (data[k] !== undefined) { store.set(k, data[k]); restored[k] = Array.isArray(data[k]) ? data[k].length : Object.keys(data[k] || {}).length; count++; }
+    }
+    startTelegramWatcher();
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('telegram-files-changed');
+    tgBackupLog(`restore local ${name} — ${count} seções`);
+    return { success: true, sections: count, restored };
+  } catch (e) {
+    return { success: false, message: e.message };
+  }
+});
 
 // Baixa uma entrada da nuvem direto pra um caminho de destino (sem diálogo).
 // Usado tanto pelo download unitário quanto pelo download em massa.
@@ -2015,7 +2073,7 @@ function getIconPath(variantId = 'blue') {
 }
 
 function getLogoPngPath(variantId = 'blue') {
-  const specificPng = path.join(__dirname, '..', 'assets', 'icons', `logo-${variantId}.png`);
+  const specificPng = path.join(__dirname, '..', 'assets', 'icons', `logo-${variantId}.webp`);
   if (fs.existsSync(specificPng)) return specificPng;
   return path.join(__dirname, '..', 'assets', 'turbodown-logo.png');
 }
@@ -2548,7 +2606,7 @@ ipcMain.handle('get-app-icon-variant', () => {
   return {
     variantId,
     variants: ICON_VARIANTS,
-    relativePng: `../assets/icons/logo-${variantId}.png`
+    relativePng: `../assets/icons/logo-${variantId}.webp`
   };
 });
 
@@ -2586,7 +2644,7 @@ ipcMain.handle('set-app-icon-variant', async (_event, variantId) => {
     color: variant.color,
     icoPath,
     pngPath,
-    relativePng: `../assets/icons/logo-${variant.id}.png`,
+    relativePng: `../assets/icons/logo-${variant.id}.webp`,
     shortcutResult
   };
 });

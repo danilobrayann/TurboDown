@@ -105,8 +105,8 @@ def main():
         for cor, alvo in PALETTE.items():
             delta = (alvo - hue0 + 180) % 360 - 180  # menor rotacao
             out = shift_hue(img, delta)
-            out_path = os.path.join(OUT_DIR, f'{base}-{cor}.png')
-            out.save(out_path, optimize=True)
+            out_path = os.path.join(OUT_DIR, f'{base}-{cor}.webp')
+            out.save(out_path, 'WEBP', quality=88, method=6)
             print(f'  -> {cor} (delta {delta:+.0f}°)  {os.path.getsize(out_path)//1024} KB')
     return 0
 

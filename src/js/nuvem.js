@@ -349,6 +349,42 @@ function showFolderStylePicker(folderPath, currentIcon) {
   document.body.appendChild(ov);
 }
 
+// Picker de pasta de destino pra mover arquivos selecionados
+async function showTgMovePicker(fileIds) {
+  const all = await api.telegramGetFiles();
+  const folders = new Set();
+  (all || []).forEach(f => { if (f.folder && !f.trashDate) folders.add(f.folder); });
+  if (api.telegramGetFolders) (await api.telegramGetFolders()).forEach(cf => folders.add(cf));
+  const list = [...folders].sort((a, b) => a.localeCompare(b));
+  const ov = document.createElement('div');
+  ov.className = 'tg-style-overlay';
+  const box = document.createElement('div');
+  box.className = 'tg-style-box tg-send-picker';
+  box.innerHTML = `<div class="tg-style-title">${tgLucide('folder-input', 'tg-lucide-btn')} Mover ${fileIds.length} arquivo(s) para:</div>`;
+  const mkDest = (label, pathVal, ico) => {
+    const b = document.createElement('button');
+    b.className = 'tg-send-dest';
+    b.innerHTML = `<span class="tg-send-ico">${ico}</span><span class="tg-send-name"></span>`;
+    b.querySelector('.tg-send-name').textContent = label;
+    b.onclick = async () => {
+      ov.remove();
+      b.disabled = true; b.querySelector('.tg-send-name').textContent = '⏳ Movendo...';
+      await api.telegramMoveFiles(fileIds, pathVal);
+      tgSelected.clear();
+      renderTelegramFiles();
+    };
+    box.appendChild(b);
+  };
+  mkDest('Sem pasta (raiz)', '', '🏠');
+  list.forEach(fp => mkDest(fp, fp, tgLucide('folder', 'tg-lucide-btn')));
+  if (!list.length) {
+    box.innerHTML += `<div class="maintenance-message" style="margin:8px 0">Nenhuma pasta ainda — crie uma com o card "Nova pasta".</div>`;
+  }
+  ov.appendChild(box);
+  ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
+  document.body.appendChild(ov);
+}
+
 // Picker de destino do "Enviar cópia" — lista chats que o bot conhece
 // mode: 'files' (fileIds) | 'folder' (folderPath → envia .zip)
 async function showTgSendPicker(fileIds, mode = 'files', folderPath = '') {
@@ -875,7 +911,6 @@ async function renderTelegramFiles() {
       }
     }
     let totalSize = 0;
-    const allFoldersForMove = [...allFolderStrings];
     files.forEach(f => {
       totalSize += f.size || 0;
       const row = document.createElement('div');
@@ -1007,12 +1042,7 @@ function updateTgBulkBar() {
   cnt.textContent = `${tgSelected.size} selecionado(s)`;
   const mvBtn = document.createElement('button');
   mvBtn.className = 'btn-secondary btn-xs tg-act-btn'; mvBtn.innerHTML = tgLucide('folder-input', 'tg-lucide-btn') + ' Mover';
-  mvBtn.onclick = async () => {
-    const dest = await tdPrompt('Mover para a pasta (vazio = Sem pasta):');
-    if (dest === null) return;
-    await api.telegramMoveFiles([...tgSelected], dest.trim());
-    tgSelected.clear(); renderTelegramFiles();
-  };
+  mvBtn.onclick = () => showTgMovePicker([...tgSelected]);
   const delBtn = document.createElement('button');
   delBtn.className = 'btn-secondary btn-xs tg-act-btn'; delBtn.innerHTML = tgLucide('trash-2', 'tg-lucide-btn') + ' Lixeira';
   delBtn.onclick = async () => {

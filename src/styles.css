@@ -258,10 +258,11 @@ body.has-bg-image {
   min-width: var(--sidebar-width);
   display: flex;
   flex-direction: column;
-  background: rgba(10, 10, 20, 0.5);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  border-right: 1px solid var(--glass-border);
+  background: linear-gradient(180deg, rgba(18, 20, 38, 0.55), rgba(10, 10, 22, 0.45));
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border-right: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 6px 0 28px rgba(0, 0, 0, 0.28);
   padding: 12px 0;
   overflow: hidden;
   transition: width var(--menu-transition), min-width var(--menu-transition), border-color var(--menu-fade);
@@ -3218,9 +3219,9 @@ body.has-bg-image #app {
 body.has-bg-image #sidebar,
 body.has-bg-image .glass-card,
 body.has-bg-image .dl-card {
-  background: rgba(12, 12, 22, 0.72);
-  backdrop-filter: blur(18px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  background: linear-gradient(180deg, rgba(14, 16, 30, 0.78), rgba(10, 10, 20, 0.68));
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
 }
 
 /* ── Titlebar ─────────────────────────────────────────────────────────────── */
@@ -3243,7 +3244,7 @@ body.has-bg-image .dl-card {
 
 /* ── Sidebar ──────────────────────────────────────────────────────────────── */
 #sidebar {
-  background: rgba(10, 10, 20, 0.55);
+  background: linear-gradient(180deg, rgba(18, 20, 38, 0.55), rgba(10, 10, 22, 0.45));
 }
 
 #sidebar-logo {

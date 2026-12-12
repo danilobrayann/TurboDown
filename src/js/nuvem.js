@@ -406,43 +406,78 @@ async function showTgMovePicker(fileIds) {
   document.body.appendChild(ov);
 }
 
-// Picker de destino do "Enviar cópia" — lista chats que o bot conhece
-// mode: 'files' (fileIds) | 'folder' (folderPath → envia .zip)
+// Picker de destino do "Enviar cópia" — multi-seleção de chats que o bot conhece
+// mode: 'files' (fileIds) | 'folder' (folderPath → envia .zip) | 'links' (ids de links salvos)
 async function showTgSendPicker(fileIds, mode = 'files', folderPath = '') {
   const res = await api.telegramGetChats();
   const chats = (res && res.chats) || [];
+  // Resolve url/titulo dos links — seleção mista (links + arquivos) funciona no modo 'files'
+  let linkMap = null;
+  if (mode === 'links' || mode === 'files') {
+    const all = await api.telegramGetFiles();
+    linkMap = new Map((all || []).filter(f => f.isLink).map(f => [f.id, f]));
+  }
+  const what = mode === 'folder' ? `pasta "${folderPath}" (.zip)`
+    : mode === 'links' ? `${fileIds.length} link(s)` : `${fileIds.length} arquivo(s)`;
   const ov = document.createElement('div');
   ov.className = 'tg-style-overlay';
   const box = document.createElement('div');
   box.className = 'tg-style-box tg-send-picker';
-  box.innerHTML = `<div class="tg-style-title">${tgLucide('send', 'tg-lucide-btn')} Enviar ${mode === 'folder' ? `pasta "${folderPath}" (.zip)` : `${fileIds.length} arquivo(s)`} para:</div>`;
+  box.innerHTML = `<div class="tg-style-title">${tgLucide('send', 'tg-lucide-btn')} Enviar ${what} para:</div>`;
   if (!chats.length) {
     box.innerHTML += `<div class="maintenance-message" style="margin:8px 0">Nenhum destino conhecido ainda.<br/>Mande /start pro bot no privado ou /grupo Nome dentro do grupo.</div>`;
   }
+  const selected = new Set();
+  const destBtns = [];
   chats.forEach(c => {
-    const ico = c.type === 'private' ? '👤' : '👥';
     const b = document.createElement('button');
-    b.className = 'tg-send-dest';
-    b.innerHTML = `<span class="tg-send-ico">${ico}</span><span class="tg-send-name"></span>`;
+    b.className = 'tg-send-dest tg-send-multi';
+    b.innerHTML = `<span class="tg-send-ico">${c.type === 'private' ? '👤' : '👥'}</span><span class="tg-send-name"></span><span class="tg-send-check">☐</span>`;
     b.querySelector('.tg-send-name').textContent = c.title || c.id;
-    b.onclick = async () => {
-      ov.remove();
-      if (mode === 'folder') {
-        b.textContent = '⏳ Compactando...';
-        const r = await api.telegramSendFolderZip(folderPath, c.id);
-        if (r && r.success) alert(`Pasta enviada como .zip para "${c.title || c.id}" (${r.count} arquivos)`);
-        else alert(r && r.message || 'Falha ao enviar pasta');
-        return;
-      }
-      let ok = 0, fail = 0;
-      for (const id of fileIds) {
-        const r = await api.telegramSendCopy(id, c.id);
-        if (r && r.success) ok++; else fail++;
-      }
-      alert(`${ok} cópia(s) enviada(s) para "${c.title || c.id}"${fail ? `, ${fail} falha(s)` : ''}`);
+    b.onclick = () => {
+      if (selected.has(c.id)) { selected.delete(c.id); b.classList.remove('on'); b.querySelector('.tg-send-check').textContent = '☐'; }
+      else { selected.add(c.id); b.classList.add('on'); b.querySelector('.tg-send-check').textContent = '☑'; }
+      confirmBtn.textContent = selected.size ? `Enviar para ${selected.size} destino(s)` : 'Enviar';
+      confirmBtn.disabled = !selected.size;
     };
     box.appendChild(b);
+    destBtns.push(b);
   });
+  const confirmBtn = document.createElement('button');
+  confirmBtn.className = 'tg-send-confirm';
+  confirmBtn.textContent = 'Enviar';
+  confirmBtn.disabled = true;
+  confirmBtn.onclick = async () => {
+    const targets = chats.filter(c => selected.has(c.id));
+    if (!targets.length) return;
+    ov.remove();
+    let ok = 0, fail = 0;
+    for (const c of targets) {
+      try {
+        if (mode === 'folder') {
+          const r = await api.telegramSendFolderZip(folderPath, c.id);
+          if (r && r.success) ok++; else fail++;
+        } else if (mode === 'links') {
+          for (const id of fileIds) {
+            const l = linkMap && linkMap.get(id);
+            if (!l) { fail++; continue; }
+            const r = await api.telegramSendLink({ url: l.url, title: l.fileName, chatId: c.id });
+            if (r && r.success) ok++; else fail++;
+          }
+        } else {
+          for (const id of fileIds) {
+            const l = linkMap && linkMap.get(id);
+            const r = l
+              ? await api.telegramSendLink({ url: l.url, title: l.fileName, chatId: c.id })
+              : await api.telegramSendCopy(id, c.id);
+            if (r && r.success) ok++; else fail++;
+          }
+        }
+      } catch (e) { fail++; }
+    }
+    alert(`${ok} envio(s) concluído(s)${fail ? `, ${fail} falha(s)` : ''} para ${targets.length} destino(s)`);
+  };
+  box.appendChild(confirmBtn);
   ov.appendChild(box);
   ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
   document.body.appendChild(ov);
@@ -918,6 +953,29 @@ async function renderTelegramFiles() {
         telegramFilesList.appendChild(wrap);
       }
     }
+    // Cabeçalho "selecionar todos" — marca/desmarca todos os arquivos visíveis
+    if (files.length && tgView !== 'trash') {
+      const head = document.createElement('div');
+      head.className = 'tg-list-head';
+      const allCb = document.createElement('input');
+      allCb.type = 'checkbox';
+      allCb.className = 'tg-row-check';
+      allCb.title = 'Selecionar todos';
+      const ids = files.map(f => f.id);
+      const selCount = ids.filter(id => tgSelected.has(id)).length;
+      allCb.checked = selCount === ids.length && ids.length > 0;
+      allCb.indeterminate = selCount > 0 && selCount < ids.length;
+      allCb.addEventListener('change', () => {
+        if (allCb.checked) ids.forEach(id => tgSelected.add(id));
+        else ids.forEach(id => tgSelected.delete(id));
+        renderTelegramFiles();
+      });
+      const lbl = document.createElement('span');
+      lbl.className = 'tg-list-head-label';
+      lbl.textContent = selCount ? `${selCount}/${ids.length} selecionados` : `Selecionar todos (${ids.length})`;
+      head.append(allCb, lbl);
+      telegramFilesList.appendChild(head);
+    }
     let totalSize = 0;
     files.forEach(f => {
       totalSize += f.size || 0;
@@ -943,21 +1001,27 @@ async function renderTelegramFiles() {
       }
       const icon = document.createElement('span');
       icon.className = 'telegram-file-icon tg-file-badge';
-      const fi = telegramFileIconSvg(f.fileName);
+      const fi = f.isLink ? { icon: 'link-2', cls: 'lnk' } : telegramFileIconSvg(f.fileName);
       icon.classList.add('tg-ico-' + fi.cls);
       icon.innerHTML = tgLucide(fi.icon);
       const info = document.createElement('div');
       info.className = 'telegram-file-info';
       const name = document.createElement('div');
-      name.className = 'telegram-file-name tg-previewable';
+      name.className = 'telegram-file-name' + (f.isLink || previewKindOf(f.fileName) ? ' tg-previewable' : '');
       name.textContent = f.fileName;
-      name.title = 'Clique para pré-visualizar';
-      name.addEventListener('click', (e) => { e.stopPropagation(); showTelegramPreview(f).catch(err => alert('Erro no preview: ' + (err && err.message || err))); });
+      name.title = f.isLink ? 'Clique para abrir o link' : 'Clique para pré-visualizar';
+      name.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (f.isLink) api.openExternalUrl(f.url);
+        else showTelegramPreview(f).catch(err => alert('Erro no preview: ' + (err && err.message || err)));
+      });
       const meta = document.createElement('div');
       meta.className = 'telegram-file-meta';
-      const srcLabel = f.source === 'download' ? 'Download' : f.source === 'watch' ? 'Pasta vigiada' : f.source === 'chat' ? `💬 ${f.chatTitle || 'chat'}` : 'Manual';
+      const srcLabel = f.isLink ? '🔗 Link' : f.source === 'download' ? 'Download' : f.source === 'watch' ? 'Pasta vigiada' : f.source === 'chat' ? `💬 ${f.chatTitle || 'chat'}` : 'Manual';
       const folderLabel = f.folder && !q ? '' : (f.folder ? ` • 📁 ${f.folder}` : '');
-      meta.textContent = `${formatBytes(f.size)} • ${new Date(f.date).toLocaleDateString('pt-BR')} • ${srcLabel}${folderLabel}`;
+      meta.textContent = f.isLink
+        ? `${f.url} • ${new Date(f.date).toLocaleDateString('pt-BR')}${folderLabel}`
+        : `${formatBytes(f.size)} • ${new Date(f.date).toLocaleDateString('pt-BR')} • ${srcLabel}${folderLabel}`;
       info.append(name, meta);
       const acts = document.createElement('div');
       acts.className = 'tg-row-acts';
@@ -965,6 +1029,11 @@ async function renderTelegramFiles() {
         const res = tgActBtn('rotate-ccw', 'Restaurar', async () => { await api.telegramRestoreFile(f.id); renderTelegramFiles(); });
         const pur = tgActBtn('x', 'Excluir para sempre', async () => { if (confirm(`Excluir "${f.fileName}" permanentemente?`)) { await api.telegramDeleteForever(f.id); renderTelegramFiles(); } }, 'tg-folder-del');
         acts.append(res, pur);
+      } else if (f.isLink) {
+        const open = tgActBtn('link-2', 'Abrir link', (e) => { e.stopPropagation(); api.openExternalUrl(f.url); });
+        const send = tgActBtn('send', 'Enviar link pra destinos', (e) => { e.stopPropagation(); showTgSendPicker([f.id], 'links'); });
+        const del = tgActBtn('trash-2', 'Remover link', async (e) => { const b = e.currentTarget; b.disabled = true; await api.telegramDeleteFile(f.id); tgSelected.delete(f.id); renderTelegramFiles(); }, 'telegram-file-del');
+        acts.append(open, send, del);
       } else {
         const dl = tgActBtn('download', 'Baixar da nuvem', async (e) => { const b = e.currentTarget; b.disabled = true; const r = await api.telegramDownloadFile(f.id); if (r && r.success) alert(`Salvo em: ${r.path}`); else if (!(r && r.canceled)) alert(r && r.message || 'Falha'); b.disabled = false; }, 'telegram-file-dl');
         const del = tgActBtn('trash-2', 'Mover para lixeira', async (e) => { const b = e.currentTarget; b.disabled = true; await api.telegramDeleteFile(f.id); tgSelected.delete(f.id); renderTelegramFiles(); }, 'telegram-file-del');
@@ -989,7 +1058,7 @@ async function renderTelegramFiles() {
         acts.append(dl, fav, share, priv, del);
       }
       // Clique em qualquer lugar da linha (fora botões/checkbox) abre o preview de mídia
-      if (previewKindOf(f.fileName)) {
+      if (!f.isLink && previewKindOf(f.fileName)) {
         row.classList.add('tg-previewable-row');
         row.addEventListener('click', (e) => {
           if (e.target.closest('button, input, a, .tg-row-acts')) return;
@@ -1291,6 +1360,41 @@ if (btnRestore) {
     document.body.appendChild(ov);
   });
 }
+// Botão adicionar link: salva URL na nuvem (aparece como entrada 🔗 na lista)
+const btnAddLink = document.getElementById('btn-tg-add-link');
+if (btnAddLink) {
+  btnAddLink.innerHTML = tgLucide('link-2', 'tg-lucide-btn');
+  btnAddLink.title = 'Salvar link na nuvem';
+  btnAddLink.addEventListener('click', () => {
+    const ov = document.createElement('div');
+    ov.className = 'tg-style-overlay';
+    const box = document.createElement('div');
+    box.className = 'tg-style-box tg-move-box';
+    box.innerHTML = `
+      <div class="tg-style-title">${tgLucide('link-2', 'tg-lucide-btn')} Salvar link na nuvem</div>
+      <input type="url" class="tg-move-search tg-link-url" placeholder="https://..." />
+      <input type="text" class="tg-move-search tg-link-title" placeholder="Título (opcional)" />
+      <button class="tg-send-confirm tg-link-save">Salvar link</button>`;
+    const urlIn = box.querySelector('.tg-link-url');
+    const titleIn = box.querySelector('.tg-link-title');
+    const save = box.querySelector('.tg-link-save');
+    save.onclick = async () => {
+      const url = urlIn.value.trim();
+      if (!url) { urlIn.focus(); return; }
+      save.disabled = true; save.textContent = '⏳ Salvando...';
+      const r = await api.telegramAddLink({ url, title: titleIn.value.trim(), folder: tgFolderPath || '' });
+      if (r && r.success) { ov.remove(); renderTelegramFiles(); }
+      else { alert('❌ ' + (r && r.message || 'Falha ao salvar link')); save.disabled = false; save.textContent = 'Salvar link'; }
+    };
+    urlIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') titleIn.focus(); });
+    titleIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') save.click(); });
+    ov.appendChild(box);
+    ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
+    document.body.appendChild(ov);
+    urlIn.focus();
+  });
+}
+
 document.getElementById('btn-tg-settings')?.addEventListener('click', () => {
   document.getElementById('tg-config-modal')?.classList.remove('hidden');
 });

@@ -4967,3 +4967,29 @@ body.transparent-mode .nav {
 .tg-move-name { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tg-move-sub { font-size: 10px; color: var(--text-dim, #9aa4b2); margin-top: 2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tg-move-root { border-style: dashed; }
+
+/* ===== Cabeçalho "selecionar todos" da lista da Nuvem ===== */
+.tg-list-head {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px; margin-bottom: 4px;
+  background: rgba(10, 10, 20, 0.85);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--glass-border, rgba(255,255,255,.1));
+  border-radius: 8px;
+}
+.tg-list-head-label { font-size: 12px; color: var(--text-dim, #9aa4b2); }
+
+/* ===== Links salvos na nuvem ===== */
+.tg-ico-lnk { color: #4a9eff; }
+.tg-send-dest.tg-send-multi { display: flex; align-items: center; gap: 8px; }
+.tg-send-check { margin-left: auto; font-size: 15px; opacity: .5; }
+.tg-send-dest.tg-send-multi.on .tg-send-check { opacity: 1; }
+.tg-send-dest.tg-send-multi.on { border-color: var(--accent, #4a9eff); background: rgba(74,158,255,.12); }
+.tg-send-confirm {
+  width: 100%; margin-top: 10px; padding: 9px; border-radius: 8px;
+  border: none; cursor: pointer; font-weight: 600; font-size: 13px;
+  background: var(--accent, #4a9eff); color: #fff;
+}
+.tg-send-confirm:disabled { opacity: .45; cursor: default; }
+.tg-link-save { display: block; }

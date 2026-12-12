@@ -2365,6 +2365,16 @@ if (setShieldsEnabled) {
   });
 }
 
+const btnClearYtData = document.getElementById('btn-clear-youtube-data');
+if (btnClearYtData) {
+  btnClearYtData.addEventListener('click', async () => {
+    if (!confirm('Limpar cookies e dados do YouTube no app? Você será deslogado do YouTube/Google aqui dentro.')) return;
+    btnClearYtData.disabled = true;
+    const r = await api.clearYoutubeData();
+    btnClearYtData.disabled = false;
+    alert(r && r.success ? 'Dados do YouTube limpos! Recarregue a aba do YouTube (F5 ou feche e abra de novo).' : ('Falha: ' + (r && r.message || 'erro')));
+  });
+}
 if (setYoutubeAnon) {
   setYoutubeAnon.addEventListener('change', async () => {
     await api.setYoutubeAnonymous(setYoutubeAnon.checked);

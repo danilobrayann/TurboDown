@@ -608,6 +608,51 @@ ipcMain.handle('telegram-restore-index-backup', (_e, { file } = {}) => {
   }
 });
 
+// ===== Links salvos na nuvem =====
+const LINK_URL_RE = /^https?:\/\//i;
+
+ipcMain.handle('telegram-add-link', (_e, { url, title, folder } = {}) => {
+  const u = String(url || '').trim();
+  if (!LINK_URL_RE.test(u)) return { success: false, message: 'URL inválida — use http:// ou https://' };
+  const list = getTelegramFiles();
+  const entry = {
+    id: `link-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    fileName: String(title || '').trim() || u,
+    url: u,
+    isLink: true,
+    size: 0,
+    date: Date.now(),
+    folder: String(folder || '').trim(),
+    source: 'link'
+  };
+  list.push(entry);
+  store.set('telegramFiles', list.slice(-500));
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('telegram-files-changed');
+  return { success: true, entry };
+});
+
+ipcMain.handle('telegram-send-link', async (_e, { url, title, chatId } = {}) => {
+  const u = String(url || '').trim();
+  if (!LINK_URL_RE.test(u)) return { success: false, message: 'URL inválida' };
+  if (!chatId) return { success: false, message: 'Destino não informado' };
+  const bot = ensureTelegramBot();
+  if (!bot) return { success: false, message: 'Bot não conectado' };
+  try {
+    const t = String(title || '').trim();
+    await bot.sendMessage(String(chatId), t ? `🔗 ${t}\n${u}` : `🔗 ${u}`);
+    return { success: true };
+  } catch (e) {
+    return { success: false, message: e.message };
+  }
+});
+
+ipcMain.handle('open-external-url', (_e, url) => {
+  const u = String(url || '').trim();
+  if (!LINK_URL_RE.test(u)) return { success: false, message: 'URL inválida' };
+  shell.openExternal(u);
+  return { success: true };
+});
+
 // Baixa uma entrada da nuvem direto pra um caminho de destino (sem diálogo).
 // Usado tanto pelo download unitário quanto pelo download em massa.
 async function downloadTelegramEntryTo(entry, bot, destPath) {
@@ -2449,6 +2494,29 @@ app.whenReady().then(() => {
       }).catch(() => {});
     } catch (e) {}
   }
+
+  // Botão "Limpar dados do YouTube" — zera cookies/storage do youtube.com
+  // (resolve a "parede de adblock" quando a sessão foi flagrada)
+  ipcMain.handle('clear-youtube-data', async () => {
+    try {
+      const ytSession = session.fromPartition('persist:google');
+      await ytSession.clearStorageData({
+        origins: ['https://www.youtube.com', 'https://youtube.com', 'https://music.youtube.com']
+      });
+      await ytSession.cookies.set({
+        url: 'https://www.youtube.com',
+        name: 'CONSENT',
+        value: 'YES+cb.20210328-17-p0.en+FX+410',
+        domain: '.youtube.com',
+        path: '/',
+        secure: true,
+        sameSite: 'no_restriction'
+      }).catch(() => {});
+      return { success: true };
+    } catch (e) {
+      return { success: false, message: e.message };
+    }
+  });
 
   // Allow webview to load YouTube and set proper userAgent for WhatsApp Web
   app.on('web-contents-created', (event, contents) => {

@@ -139,6 +139,10 @@ window.api = {
   telegramBackupIndex: () => ipcRenderer.invoke('telegram-backup-index'),
   telegramListIndexBackups: () => ipcRenderer.invoke('telegram-list-index-backups'),
   telegramRestoreIndexBackup: (file) => ipcRenderer.invoke('telegram-restore-index-backup', { file }),
+  telegramAddLink: (data) => ipcRenderer.invoke('telegram-add-link', data),
+  telegramSendLink: (data) => ipcRenderer.invoke('telegram-send-link', data),
+  openExternalUrl: (url) => ipcRenderer.invoke('open-external-url', url),
+  clearYoutubeData: () => ipcRenderer.invoke('clear-youtube-data'),
   setUiMode: (mode) => ipcRenderer.invoke('set-ui-mode', mode),
   resolveNavigationTarget,
 

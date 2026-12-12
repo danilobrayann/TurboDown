@@ -63,31 +63,6 @@
       <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
     </svg>
 
-    <div id="app-splash">
-      <img id="app-splash-mascot" alt="TurboDown" />
-      <div id="app-splash-name">TurboDown</div>
-    </div>
-    <script>
-    // Sorteia mascote+cor no splash antes do resto da pagina carregar
-    (function () {
-      var cores = ['azul','celeste','ciano','verde','lima','amarelo','mostarda','laranja','coral','vermelho','vinho','rosa','magenta','roxo','violeta'];
-      var cor = cores[Math.floor(Math.random() * cores.length)];
-      var src;
-      if (Math.random() < 0.6) {
-        var n = String(1 + Math.floor(Math.random() * 13)).padStart(2, '0');
-        src = '../assets/mascote/expressoes/variacoes/expressao-' + n + '-' + cor + '.png';
-      } else {
-        var bases = [
-          '../assets/mascote/variacoes/mascote-robotico-neon-futurista',
-          '../assets/mascote/variacoes/mascote-robo-neon-com-logo-d',
-          '../assets/mascote/variacoes/cabeca-robotica-gamer-neon-vermelho'
-        ];
-        src = bases[Math.floor(Math.random() * bases.length)] + '-' + cor + '.png';
-      }
-      document.getElementById('app-splash-mascot').src = src;
-    })();
-    </script>
-
     <div id="app">
       <!-- ══════════ CUSTOM TITLEBAR ══════════ -->
       <div id="titlebar">

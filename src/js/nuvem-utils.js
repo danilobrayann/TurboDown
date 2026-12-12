@@ -3,11 +3,12 @@
 // No browser expoe como globais; no Node exporta via module.exports.
 (function (root, factory) {
   const api = factory();
+  // nodeIntegration fica ligado no renderer: 'module' existe nos dois
+  // ambientes, então exporta E expõe globais sempre.
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
-  } else {
-    Object.assign(root, api);
   }
+  Object.assign(root, api);
 })(typeof self !== 'undefined' ? self : globalThis, function () {
 
   function formatBytes(bytes) {

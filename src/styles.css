@@ -4931,3 +4931,38 @@ body.transparent-mode .nav {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   max-width: 180px;
 }
+
+/* ===== Seletor de mover arquivos: cards de pasta ===== */
+.tg-move-box { min-width: 380px; max-width: 520px; }
+.tg-move-search {
+  width: 100%; box-sizing: border-box; margin-bottom: 12px;
+  padding: 8px 12px; border-radius: 8px; font-size: 13px;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
+  color: var(--text, #eee); outline: none;
+}
+.tg-move-search:focus { border-color: var(--accent, #4a9eff); }
+.tg-move-search::placeholder { display: flex; align-items: center; gap: 6px; }
+.tg-move-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px; max-height: 320px; overflow-y: auto;
+}
+.tg-move-card {
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  padding: 12px 8px 10px; border-radius: 10px; cursor: pointer;
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1);
+  color: var(--text, #eee); font-size: 12px; text-align: center;
+  transition: background .15s, transform .15s, border-color .15s;
+}
+.tg-move-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  background: var(--fc-grad, var(--fc-color, transparent));
+  border-radius: 10px 10px 0 0;
+}
+.tg-move-card:hover { background: rgba(255,255,255,.11); transform: translateY(-2px); border-color: var(--accent, #4a9eff); }
+.tg-move-card:disabled { opacity: .6; cursor: default; transform: none; }
+.tg-move-ico { height: 34px; display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+.tg-move-ico .tg-lucide { width: 30px; height: 30px; color: var(--fc-color, var(--accent, #4a9eff)); }
+.tg-move-ico img { width: 32px; height: 32px; object-fit: contain; }
+.tg-move-name { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tg-move-sub { font-size: 10px; color: var(--text-dim, #9aa4b2); margin-top: 2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tg-move-root { border-style: dashed; }

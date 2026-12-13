@@ -21,6 +21,16 @@ function mt2Answer(value) {
 api.on && api.on('mtproto-ask', async (data) => {
   const { type } = data;
   if (type === 'qr') {
+    // QR inline na tela de login (estilo Telegram Web) — sem modal
+    const liveImg = document.getElementById('mt2-qr-live-img');
+    if (liveImg) {
+      if (mt2.mode && mt2.mode !== 'qr') { mt2Answer(null); return; }
+      if (data.qrDataUrl) mt2.qrData = data.qrDataUrl;
+      if (mt2.qrData) { liveImg.src = mt2.qrData; liveImg.style.display = ''; }
+      const ld = document.getElementById('mt2-qr-loading'); if (ld) ld.style.display = 'none';
+      mt2Answer({});
+      return;
+    }
     // O main chama isso a cada novo token — atualiza o MESMO modal e libera o ask
     let ov = document.querySelector('.mt2-qr-overlay');
     if (!ov) {
@@ -55,6 +65,10 @@ api.on && api.on('mtproto-ask', async (data) => {
     if (img && data.qrDataUrl) img.src = data.qrDataUrl;
     mt2Answer({}); // libera o callback do gramjs pra buscar o próximo token
     return;
+  }
+  if (type === 'phone') {
+    const pin = document.getElementById('mt2-phone-input');
+    if (pin) { mt2Answer(pin.value.trim() || null); return; }
   }
   const labels = { phone: 'Seu número (com DDI, ex: +55...)', code: 'Código que chegou no Telegram', password: 'Senha de duas etapas (se tiver)' };
   const isPw = type === 'password';
@@ -128,31 +142,64 @@ function renderMt2Creds(root) {
 function renderMt2Login(root, s) {
   const me = s.me;
   root.innerHTML = `
-    <div class="mt2-card">
-      <div class="tg-style-title">${tgLucide('link-2', 'tg-lucide-btn')} Login na conta</div>
+    <div class="mt2-card mt2-login-card">
+      <div class="mt2-login-title">Log in to TurboDown</div>
+      <div class="mt2-login-sub">Escaneie o QR code com o app do Telegram</div>
       ${me ? `<p class="maintenance-message">Conectado como <strong>${esc(me.name)}</strong>${me.username ? ' (@' + esc(me.username) + ')' : ''} — sessão expirada, entre de novo.</p>` : ''}
-      <button id="mt2-login-qr" class="tg-send-confirm">📱 Entrar com QR Code</button>
-      <button id="mt2-login-phone" class="tg-send-confirm" style="margin-top:8px;background:rgba(255,255,255,.1)">📞 Entrar com telefone</button>
-      <button id="mt2-logout" class="tg-send-confirm" style="margin-top:8px;background:rgba(255,80,80,.15)">Sair da conta</button>
-      <p class="maintenance-message" style="margin-top:10px">api_id: •••• salvo — <a href="#" id="mt2-edit-creds" style="color:var(--accent)">trocar credenciais</a></p>
+      <div class="mt2-qr-live">
+        <div class="mt2-qr-loading" id="mt2-qr-loading">Gerando QR code…</div>
+        <img id="mt2-qr-live-img" class="mt2-qr-img" alt="QR Login" style="display:none" />
+      </div>
+      <p class="mt2-qr-steps-text">No celular: <b>Aparelhos conectados</b> → <b>Conectar aparelho</b> → aponte a câmera</p>
+      <div class="mt2-login-or"><span>ou entre com seu número</span></div>
+      <div class="mt2-phone-row">
+        <input id="mt2-phone-input" type="tel" placeholder="+55 11 99999-9999" />
+        <button id="mt2-phone-go" class="tg-send-confirm">Avançar</button>
+      </div>
+      <div class="mt2-login-links">
+        <a href="#" id="mt2-qr-retry">gerar novo QR</a>
+        <a href="#" id="mt2-edit-creds">trocar credenciais</a>
+        <a href="#" id="mt2-logout">sair da conta</a>
+      </div>
     </div>`;
-  root.querySelector('#mt2-login-qr').onclick = () => doMt2Login('qr');
-  root.querySelector('#mt2-login-phone').onclick = () => doMt2Login('phone');
-  root.querySelector('#mt2-logout').onclick = async () => { await api.mtLogout(); mt2Refresh(); };
+  const img = root.querySelector('#mt2-qr-live-img');
+  const loading = root.querySelector('#mt2-qr-loading');
+  if (mt2.qrData && img) { img.src = mt2.qrData; img.style.display = ''; if (loading) loading.style.display = 'none'; }
+  root.querySelector('#mt2-phone-go').onclick = startMt2PhoneLogin;
+  root.querySelector('#mt2-phone-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') startMt2PhoneLogin(); });
+  root.querySelector('#mt2-logout').onclick = async (e) => { e.preventDefault(); await api.mtLogout(); mt2.qrData = null; mt2.qrStarted = false; mt2Refresh(); };
   root.querySelector('#mt2-edit-creds').onclick = (e) => { e.preventDefault(); mt2.forceCreds = true; mt2Refresh(); };
+  root.querySelector('#mt2-qr-retry').onclick = (e) => { e.preventDefault(); mt2.qrStarted = true; startMt2Login('qr'); };
+  // QR começa sozinho — igual Telegram Web
+  if (!mt2.qrStarted) { mt2.qrStarted = true; startMt2Login('qr'); }
 }
 
-async function doMt2Login(method) {
-  const btn = document.getElementById(method === 'qr' ? 'mt2-login-qr' : 'mt2-login-phone');
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ Aguardando…'; }
+async function startMt2Login(method) {
+  mt2.mode = method;
   const r = await api.mtLogin(method);
-  if (btn) { btn.disabled = false; btn.innerHTML = method === 'qr' ? '📱 Entrar com QR Code' : '📞 Entrar com telefone'; }
-  closeMt2Modal();
-  if (r && r.success) { alert('✅ Conectado! Escolha qual chat será sua nuvem.'); mt2Refresh(); }
-  else if (r && r.message && !/cancelado/i.test(r.message)) alert('❌ ' + r.message);
-  else mt2Refresh();
+  mt2.mode = null;
+  if (r && r.success) {
+    mt2.qrData = null; mt2.qrStarted = false;
+    alert('✅ Conectado! Escolha qual chat será sua nuvem.');
+    mt2Refresh();
+    return;
+  }
+  if (r && r.message && !/cancelado/i.test(r.message)) alert('❌ ' + r.message);
 }
 
+async function startMt2PhoneLogin() {
+  const inp = document.getElementById('mt2-phone-input');
+  const v = inp ? inp.value.trim() : '';
+  if (!v) { inp && inp.focus(); return; }
+  const btn = document.getElementById('mt2-phone-go');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳…'; }
+  // Para o fluxo de QR antes de iniciar o de telefone
+  await api.mtCancelAsk();
+  await api.mtLogout();
+  mt2.qrData = null;
+  await startMt2Login('phone');
+  if (btn) { btn.disabled = false; btn.textContent = 'Avançar'; }
+}
 async function renderMt2ChatPicker(root, s) {
   root.innerHTML = `
     <div class="mt2-card">

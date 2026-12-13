@@ -1033,8 +1033,12 @@ async function renderTelegramFiles() {
         const open = tgActBtn('link-2', 'Abrir link', (e) => { e.stopPropagation(); api.openExternalUrl(f.url); });
         const copy = tgActBtn('copy', 'Copiar link', async (e) => {
           e.stopPropagation();
+          const b = e.currentTarget;
           try { await navigator.clipboard.writeText(f.url); } catch (_) { prompt('Copie o link:', f.url); return; }
-          const b = e.currentTarget; const old = b.innerHTML; b.innerHTML = tgLucide('check'); setTimeout(() => { b.innerHTML = old; }, 1200);
+          // Animação de confirmação: check verde + tooltip "Copiado!"
+          b.classList.add('tg-copied');
+          b.innerHTML = tgLucide('check', 'tg-lucide-btn') + '<span class="tg-copy-tip">Copiado!</span>';
+          setTimeout(() => { b.classList.remove('tg-copied'); b.innerHTML = tgLucide('copy', 'tg-lucide-btn'); }, 1400);
         });
         const send = tgActBtn('send', 'Enviar link pra destinos', (e) => { e.stopPropagation(); showTgSendPicker([f.id], 'links'); });
         const del = tgActBtn('trash-2', 'Remover link', async (e) => { const b = e.currentTarget; b.disabled = true; await api.telegramDeleteFile(f.id); tgSelected.delete(f.id); renderTelegramFiles(); }, 'telegram-file-del');

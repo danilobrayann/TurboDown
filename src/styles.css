@@ -5059,3 +5059,74 @@ body.transparent-mode .nav {
 .mt2-qr-links a:hover { text-decoration: underline; }
 .mt2-ask-actions { display: flex; gap: 10px; margin-top: 12px; }
 .mt2-ask-actions .tg-send-confirm { flex: 1; margin-top: 0; }
+
+/* Animação "Copiado!" no botão de copiar link */
+.tg-act-btn { position: relative; }
+.tg-act-btn.tg-copied {
+  color: #4ade80 !important;
+  border-color: rgba(74, 222, 128, .5) !important;
+  animation: tg-copy-pop .35s ease;
+}
+@keyframes tg-copy-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+.tg-copy-tip {
+  position: absolute; bottom: calc(100% + 6px); left: 50%;
+  transform: translateX(-50%);
+  background: #1e2a33; color: #4ade80;
+  font-size: 11px; font-weight: 700; white-space: nowrap;
+  padding: 4px 10px; border-radius: 8px;
+  border: 1px solid rgba(74,222,128,.35);
+  box-shadow: 0 4px 14px rgba(0,0,0,.4);
+  animation: tg-copy-tip-in .25s ease;
+  pointer-events: none;
+}
+.tg-copy-tip::after {
+  content: ''; position: absolute; top: 100%; left: 50%;
+  transform: translateX(-50%);
+  border: 5px solid transparent; border-top-color: #1e2a33;
+}
+@keyframes tg-copy-tip-in {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* Tela de login da Nuvem 2 — estilo Telegram Web (QR + telefone inline) */
+.mt2-login-card { max-width: 400px; }
+.mt2-login-title { font-size: 22px; font-weight: 700; color: var(--text, #fff); text-align: center; }
+.mt2-login-sub { font-size: 13px; color: var(--text-dim, #7d8b99); text-align: center; margin: 4px 0 16px; }
+.mt2-qr-live {
+  display: flex; align-items: center; justify-content: center;
+  background: #fff; border-radius: 14px; padding: 16px;
+  min-height: 280px; box-shadow: 0 4px 20px rgba(0,0,0,.35);
+}
+.mt2-qr-live .mt2-qr-img { width: 264px; height: 264px; }
+.mt2-qr-loading { color: #888; font-size: 13px; }
+.mt2-qr-steps-text { font-size: 12px; color: var(--text-dim, #7d8b99); text-align: center; margin: 12px 0 0; line-height: 1.7; }
+.mt2-qr-steps-text b { color: var(--text, #e8eef4); }
+.mt2-login-or {
+  display: flex; align-items: center; gap: 12px;
+  margin: 18px 0 12px; color: var(--text-dim, #7d8b99); font-size: 12px;
+}
+.mt2-login-or::before, .mt2-login-or::after {
+  content: ''; flex: 1; height: 1px; background: rgba(255,255,255,.08);
+}
+.mt2-phone-row { display: flex; gap: 8px; }
+.mt2-phone-row input {
+  flex: 1; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
+  border-radius: 10px; padding: 10px 14px; color: var(--text, #fff); font-size: 14px;
+}
+.mt2-phone-row input:focus { outline: none; border-color: var(--accent, #4a9eff); }
+.mt2-phone-row .tg-send-confirm { margin-top: 0; white-space: nowrap; }
+.mt2-login-links {
+  display: flex; justify-content: center; gap: 20px;
+  margin-top: 16px; padding-top: 14px;
+  border-top: 1px solid rgba(255,255,255,.07);
+}
+.mt2-login-links a {
+  color: var(--accent, #4a9eff); font-size: 12px; font-weight: 600;
+  text-decoration: none; cursor: pointer;
+}
+.mt2-login-links a:hover { text-decoration: underline; }

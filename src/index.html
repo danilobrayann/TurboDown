@@ -1535,6 +1535,10 @@
             <div class="nuvem-wrap">
               <div class="nuvem-header">
                 <h2 class="nuvem-title">☁️ Nuvem Telegram</h2>
+                <div class="nuvem-mode-switch">
+                  <button id="nuvem-mode-bot" class="nuvem-mode-btn active" title="Nuvem via bot do Telegram">🤖 Bot</button>
+                  <button id="nuvem-mode-account" class="nuvem-mode-btn" title="Nuvem via sua conta (MTProto)">👤 Conta</button>
+                </div>
                 <button id="btn-tg-config-open" class="btn-ghost btn-sm">⚙️ Configurações</button>
               </div>
               <div class="tg-config-modal hidden" id="tg-config-modal">
@@ -1588,7 +1592,7 @@
               </div>
 
               <!-- Painel da nuvem (sempre visível) -->
-              <div class="settings-section glass-card" style="margin-top:16px;">
+              <div class="settings-section glass-card" id="nuvem-bot-view" style="margin-top:16px;">
                 <div class="settings-grid">
                   <div class="telegram-cloud" id="telegram-cloud">
                       <div class="telegram-cloud-fill" id="telegram-cloud-fill"></div>
@@ -1677,6 +1681,11 @@
                     </div>
                   </div>
                 </div>
+
+              <!-- Nuvem 2 — conta de usuário (MTProto) -->
+              <div class="settings-section glass-card hidden" id="nuvem2-view" style="margin-top:16px;">
+                <div id="mt2-root"><p class="maintenance-message">Carregando…</p></div>
+              </div>
             </div>
           </div>
           <div class="tab" id="tab-settings">
@@ -2464,5 +2473,6 @@
     <script src="js/lucide-icons.js"></script>
     <script src="js/nuvem-utils.js"></script>
     <script src="js/nuvem.js"></script>
+    <script src="js/nuvem2.js"></script>
   </body>
 </html>

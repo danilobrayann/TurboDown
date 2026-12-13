@@ -4993,3 +4993,24 @@ body.transparent-mode .nav {
 }
 .tg-send-confirm:disabled { opacity: .45; cursor: default; }
 .tg-link-save { display: block; }
+
+/* ===== Nuvem 2 — conta MTProto ===== */
+.nuvem-mode-switch {
+  display: flex; gap: 4px; padding: 3px;
+  background: rgba(255,255,255,.06); border-radius: 10px;
+  border: 1px solid var(--glass-border, rgba(255,255,255,.1));
+}
+.nuvem-mode-btn {
+  padding: 5px 14px; border: none; border-radius: 8px; cursor: pointer;
+  background: transparent; color: var(--text-dim, #9aa4b2);
+  font-size: 12px; font-weight: 600; transition: all .15s;
+}
+.nuvem-mode-btn.active {
+  background: var(--accent, #4a9eff); color: #fff;
+}
+.mt2-card { max-width: 560px; margin: 0 auto; padding: 8px; }
+.mt2-qr-box {
+  display: flex; justify-content: center; padding: 12px;
+  background: #fff; border-radius: 12px; margin: 8px 0;
+}
+.mt2-qr-img { width: 280px; height: 280px; image-rendering: pixelated; }

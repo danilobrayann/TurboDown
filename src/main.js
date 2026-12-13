@@ -15,6 +15,8 @@ const { autoUpdater } = require('electron-updater');
 const { isAdRequest, isTrackerRequest, isYouTubeAdStream } = require('./browser-utils');
 const { DiscordRPC } = require('./discord-rpc');
 const { TelegramClient } = require('./telegram-client');
+const mtproto = require('./mtproto');
+const QRCode = require('qrcode');
 const {
   AUDIO_FORMATS,
   VIDEO_FORMATS,
@@ -81,6 +83,68 @@ const configuredBrowserSessions = new WeakSet();
 // ─── Active downloads registry ───────────────────────────────────────────────
 const activeDownloads = new Map(); // downloadId → child process
 const downloadJobs = new Map();
+
+// ─── Nuvem 2 — conta de usuário via MTProto ──────────────────────────────────
+// Bridge main→renderer pra perguntas interativas do login (QR, telefone, código, senha)
+let mtAskResolve = null;
+function mtAskUser(type, data = {}) {
+  return new Promise((resolve) => {
+    mtAskResolve = resolve;
+    const send = async () => {
+      try {
+        if (type === 'qr' && data.url) {
+          data.qrDataUrl = await QRCode.toDataURL(data.url, { margin: 1, width: 320 });
+          delete data.url;
+        }
+      } catch (e) {}
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('mtproto-ask', { type, ...data });
+      } else {
+        mtAskResolve = null;
+        resolve(null);
+      }
+    };
+    send();
+  });
+}
+mtproto.init({ store, askUser: mtAskUser });
+
+ipcMain.handle('mtproto-answer', (_e, { value } = {}) => {
+  if (mtAskResolve) { const r = mtAskResolve; mtAskResolve = null; r(value); }
+  return { success: true };
+});
+ipcMain.handle('mtproto-cancel-ask', () => {
+  if (mtAskResolve) { const r = mtAskResolve; mtAskResolve = null; r(null); }
+  return { success: true };
+});
+
+ipcMain.handle('mtproto-status', () => mtproto.status());
+ipcMain.handle('mtproto-set-creds', (_e, { apiId, apiHash } = {}) => {
+  store.set('mtproto.apiId', String(apiId || '').trim());
+  store.set('mtproto.apiHash', String(apiHash || '').trim());
+  return { success: true };
+});
+ipcMain.handle('mtproto-login', async (_e, { method } = {}) => {
+  try { return await mtproto.login(method === 'phone' ? 'phone' : 'qr'); }
+  catch (e) { return { success: false, message: e.message }; }
+});
+ipcMain.handle('mtproto-logout', () => mtproto.logout());
+ipcMain.handle('mtproto-list-chats', async () => {
+  try { return { success: true, chats: await mtproto.listChats() }; }
+  catch (e) { return { success: false, message: e.message }; }
+});
+ipcMain.handle('mtproto-set-cloud', (_e, { chat } = {}) => mtproto.setCloudChat(chat));
+ipcMain.handle('mtproto-get-index', (_e, { force } = {}) => mtproto.getIndex(!!force));
+ipcMain.handle('mtproto-download', async (_e, { id, fileName } = {}) => {
+  try {
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+      title: 'Baixar da Nuvem 2',
+      defaultPath: path.join(app.getPath('downloads'), String(fileName || 'arquivo'))
+    });
+    if (canceled || !filePath) return { success: false, canceled: true };
+    return await mtproto.downloadFile(id, filePath);
+  } catch (e) { return { success: false, message: e.message }; }
+});
 
 // ─── Discord Rich Presence ───────────────────────────────────────────────────
 let discordRpc = null;

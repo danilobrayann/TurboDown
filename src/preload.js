@@ -143,6 +143,17 @@ window.api = {
   telegramSendLink: (data) => ipcRenderer.invoke('telegram-send-link', data),
   openExternalUrl: (url) => ipcRenderer.invoke('open-external-url', url),
   clearYoutubeData: () => ipcRenderer.invoke('clear-youtube-data'),
+  // Nuvem 2 — conta de usuário MTProto
+  mtStatus: () => ipcRenderer.invoke('mtproto-status'),
+  mtSetCreds: (apiId, apiHash) => ipcRenderer.invoke('mtproto-set-creds', { apiId, apiHash }),
+  mtLogin: (method) => ipcRenderer.invoke('mtproto-login', { method }),
+  mtLogout: () => ipcRenderer.invoke('mtproto-logout'),
+  mtListChats: () => ipcRenderer.invoke('mtproto-list-chats'),
+  mtSetCloud: (chat) => ipcRenderer.invoke('mtproto-set-cloud', { chat }),
+  mtGetIndex: (force) => ipcRenderer.invoke('mtproto-get-index', { force }),
+  mtDownload: (id, fileName) => ipcRenderer.invoke('mtproto-download', { id, fileName }),
+  mtAnswer: (value) => ipcRenderer.invoke('mtproto-answer', { value }),
+  mtCancelAsk: () => ipcRenderer.invoke('mtproto-cancel-ask'),
   setUiMode: (mode) => ipcRenderer.invoke('set-ui-mode', mode),
   resolveNavigationTarget,
 
@@ -158,7 +169,8 @@ window.api = {
       'telegram-login-timeout',
       'telegram-upload-event',
       'telegram-files-changed',
-      'telegram-download-progress'
+      'telegram-download-progress',
+      'mtproto-ask'
     ];
     if (allowedChannels.includes(channel)) {
       ipcRenderer.on(channel, (event, ...args) => callback(...args));

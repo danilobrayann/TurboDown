@@ -24,7 +24,9 @@
   "dependencies": {
     "electron-store": "^8.1.0",
     "electron-updater": "^6.3.9",
-    "pdfjs-dist": "^3.11.174"
+    "pdfjs-dist": "^3.11.174",
+    "qrcode": "^1.5.4",
+    "telegram": "^2.26.22"
   },
   "devDependencies": {
     "@types/node": "^26.6.10",

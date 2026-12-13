@@ -1,0 +1,262 @@
+'use strict';
+// ===== Nuvem 2 — UI da conta de usuário (MTProto) =====
+// Estados: credenciais → login (QR/telefone) → escolher chat → lista de arquivos
+
+const mt2 = {
+  status: null,
+  chats: [],
+  files: [],
+  askResolver: null
+};
+
+const mt2Root = () => document.getElementById('mt2-root');
+const esc = (s) => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ── Ponte de perguntas do login (main → renderer) ────────────────────────────
+function mt2Answer(value) {
+  if (mt2.askResolver) { const r = mt2.askResolver; mt2.askResolver = null; r(value); }
+}
+api.on && api.on('mtproto-ask', async (data) => {
+  const { type } = data;
+  if (type === 'qr') {
+    // O main chama isso a cada novo token — atualiza o MESMO modal e libera o ask
+    let ov = document.querySelector('.mt2-qr-overlay');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.className = 'tg-style-overlay mt2-ask-overlay mt2-qr-overlay';
+      const box = document.createElement('div');
+      box.className = 'tg-style-box tg-move-box';
+      box.innerHTML = `
+        <div class="tg-style-title">${tgLucide('link-2', 'tg-lucide-btn')} Escaneie o QR no Telegram</div>
+        <div class="mt2-qr-box"><img class="mt2-qr-img" alt="QR Login" /></div>
+        <p class="maintenance-message" style="margin:8px 0 0">Abra o Telegram → Aparelhos conectados → Conectar aparelho</p>
+        <button class="tg-send-confirm mt2-qr-cancel">Cancelar</button>`;
+      ov.appendChild(box);
+      document.body.appendChild(ov);
+      const cancelQr = () => { ov.remove(); mt2Answer(null); api.mtLogout(); };
+      ov.querySelector('.mt2-qr-cancel').addEventListener('click', cancelQr);
+      ov.addEventListener('click', (e) => { if (e.target === ov) cancelQr(); });
+    }
+    const img = ov.querySelector('.mt2-qr-img');
+    if (img && data.qrDataUrl) img.src = data.qrDataUrl;
+    mt2Answer({}); // libera o callback do gramjs pra buscar o próximo token
+    return;
+  }
+  const labels = { phone: 'Seu número (com DDI, ex: +55...)', code: 'Código que chegou no Telegram', password: 'Senha de duas etapas (se tiver)' };
+  const isPw = type === 'password';
+  showMt2Modal(`
+    <div class="tg-style-title">${tgLucide('settings', 'tg-lucide-btn')} ${labels[type] || 'Login'}</div>
+    <input type="${isPw ? 'password' : 'text'}" class="tg-move-search mt2-ask-input" placeholder="${labels[type] || ''}" />
+    <button class="tg-send-confirm mt2-ask-ok">Confirmar</button>
+    <button class="tg-send-confirm mt2-modal-cancel" style="margin-top:6px;background:rgba(255,255,255,.08)">Cancelar</button>`);
+  const inp = document.querySelector('.mt2-ask-input');
+  const ok = document.querySelector('.mt2-ask-ok');
+  const cancel = document.querySelector('.mt2-modal-cancel');
+  inp?.focus();
+  const done = (v) => { closeMt2Modal(); mt2Answer(v); };
+  ok?.addEventListener('click', () => done(inp.value.trim() || null));
+  cancel?.addEventListener('click', () => done(null));
+  inp?.addEventListener('keydown', (e) => { if (e.key === 'Enter') done(inp.value.trim() || null); });
+});
+
+function showMt2Modal(html) {
+  closeMt2Modal();
+  const ov = document.createElement('div');
+  ov.className = 'tg-style-overlay mt2-ask-overlay';
+  const box = document.createElement('div');
+  box.className = 'tg-style-box tg-move-box';
+  box.innerHTML = html;
+  ov.appendChild(box);
+  document.body.appendChild(ov);
+  return ov;
+}
+function closeMt2Modal() {
+  document.querySelectorAll('.mt2-ask-overlay').forEach(el => el.remove());
+}
+
+// ── Render principal ─────────────────────────────────────────────────────────
+async function mt2Refresh() {
+  const root = mt2Root();
+  if (!root) return;
+  mt2.status = await api.mtStatus();
+  const s = mt2.status;
+
+  if (!s.hasCreds) return renderMt2Creds(root);
+  if (!s.authorized) return renderMt2Login(root, s);
+  if (!s.cloudChat) return renderMt2ChatPicker(root, s);
+  return renderMt2Files(root, s);
+}
+
+function renderMt2Creds(root) {
+  root.innerHTML = `
+    <div class="mt2-card">
+      <div class="tg-style-title">${tgLucide('settings', 'tg-lucide-btn')} Conectar sua conta</div>
+      <p class="maintenance-message">A Nuvem 2 usa <strong>sua conta</strong> do Telegram (não o bot) — você vê todos os seus chats e escolhe qual vira a nuvem.</p>
+      <p class="maintenance-message">Precisa de <strong>api_id</strong> e <strong>api_hash</strong> grátis em <strong>my.telegram.org → API development tools</strong>.</p>
+      <input type="text" id="mt2-apiid" class="tg-move-search" placeholder="api_id (número)" />
+      <input type="text" id="mt2-apihash" class="tg-move-search" placeholder="api_hash" style="margin-top:8px" />
+      <button id="mt2-save-creds" class="tg-send-confirm">Salvar e continuar</button>
+    </div>`;
+  root.querySelector('#mt2-save-creds').onclick = async () => {
+    const apiId = root.querySelector('#mt2-apiid').value.trim();
+    const apiHash = root.querySelector('#mt2-apihash').value.trim();
+    if (!apiId || !apiHash) { alert('Preencha api_id e api_hash'); return; }
+    await api.mtSetCreds(apiId, apiHash);
+    mt2Refresh();
+  };
+}
+
+function renderMt2Login(root, s) {
+  const me = s.me;
+  root.innerHTML = `
+    <div class="mt2-card">
+      <div class="tg-style-title">${tgLucide('link-2', 'tg-lucide-btn')} Login na conta</div>
+      ${me ? `<p class="maintenance-message">Conectado como <strong>${esc(me.name)}</strong>${me.username ? ' (@' + esc(me.username) + ')' : ''} — sessão expirada, entre de novo.</p>` : ''}
+      <button id="mt2-login-qr" class="tg-send-confirm">📱 Entrar com QR Code</button>
+      <button id="mt2-login-phone" class="tg-send-confirm" style="margin-top:8px;background:rgba(255,255,255,.1)">📞 Entrar com telefone</button>
+      <button id="mt2-logout" class="tg-send-confirm" style="margin-top:8px;background:rgba(255,80,80,.15)">Sair da conta</button>
+      <p class="maintenance-message" style="margin-top:10px">api_id: •••• salvo — <a href="#" id="mt2-edit-creds" style="color:var(--accent)">trocar credenciais</a></p>
+    </div>`;
+  root.querySelector('#mt2-login-qr').onclick = () => doMt2Login('qr');
+  root.querySelector('#mt2-login-phone').onclick = () => doMt2Login('phone');
+  root.querySelector('#mt2-logout').onclick = async () => { await api.mtLogout(); mt2Refresh(); };
+  root.querySelector('#mt2-edit-creds').onclick = (e) => { e.preventDefault(); api.mtSetCreds('', ''); mt2Refresh(); };
+}
+
+async function doMt2Login(method) {
+  const btn = document.getElementById(method === 'qr' ? 'mt2-login-qr' : 'mt2-login-phone');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Aguardando…'; }
+  const r = await api.mtLogin(method);
+  if (btn) { btn.disabled = false; btn.innerHTML = method === 'qr' ? '📱 Entrar com QR Code' : '📞 Entrar com telefone'; }
+  closeMt2Modal();
+  if (r && r.success) { alert('✅ Conectado! Escolha qual chat será sua nuvem.'); mt2Refresh(); }
+  else if (r && r.message && !/cancelado/i.test(r.message)) alert('❌ ' + r.message);
+  else mt2Refresh();
+}
+
+async function renderMt2ChatPicker(root, s) {
+  root.innerHTML = `
+    <div class="mt2-card">
+      <div class="tg-style-title">${tgLucide('cloud', 'tg-lucide-btn')} Escolha a nuvem</div>
+      <p class="maintenance-message">Conectado como <strong>${esc(s.me?.name || '')}</strong>. Selecione qual chat/grupo/canal será sua nuvem — o app indexa os arquivos dele.</p>
+      <div id="mt2-chat-list" class="tg-move-grid"><p class="maintenance-message">Carregando chats…</p></div>
+      <button id="mt2-logout2" class="tg-send-confirm" style="margin-top:10px;background:rgba(255,80,80,.15)">Trocar de conta</button>
+    </div>`;
+  root.querySelector('#mt2-logout2').onclick = async () => { await api.mtLogout(); mt2Refresh(); };
+  const res = await api.mtListChats();
+  const list = root.querySelector('#mt2-chat-list');
+  if (!res || !res.success) { list.innerHTML = `<p class="maintenance-message">❌ ${esc(res && res.message || 'Falha ao listar chats')}</p>`; return; }
+  mt2.chats = res.chats || [];
+  if (!mt2.chats.length) { list.innerHTML = '<p class="maintenance-message">Nenhum chat encontrado.</p>'; return; }
+  list.innerHTML = '';
+  mt2.chats.forEach(c => {
+    const card = document.createElement('button');
+    card.className = 'tg-move-card';
+    const ico = c.type === 'channel' ? '📢' : c.type === 'group' ? '👥' : '👤';
+    card.innerHTML = `<div class="tg-move-ico" style="font-size:22px">${ico}</div>
+      <div class="tg-move-name"></div><div class="tg-move-sub"></div>`;
+    card.querySelector('.tg-move-name').textContent = c.title;
+    card.querySelector('.tg-move-sub').textContent = c.type + (c.unread ? ` • ${c.unread} não lidas` : '');
+    card.onclick = async () => {
+      card.disabled = true;
+      await api.mtSetCloud(c);
+      mt2Refresh();
+    };
+    list.appendChild(card);
+  });
+}
+
+async function renderMt2Files(root, s) {
+  root.innerHTML = `
+    <div class="mt2-card">
+      <div class="tg-style-title" style="display:flex;justify-content:space-between;align-items:center">
+        <span>${tgLucide('cloud', 'tg-lucide-btn')} ${esc(s.cloudChat?.title || 'Nuvem')}</span>
+        <span>
+          <button id="mt2-refresh" class="btn-ghost btn-xs">↻ Atualizar</button>
+          <button id="mt2-change-chat" class="btn-ghost btn-xs">Trocar chat</button>
+        </span>
+      </div>
+      <p class="maintenance-message" id="mt2-count">Carregando arquivos…</p>
+      <div id="mt2-search" class="tg-move-search" style="display:none">
+        <input type="text" id="mt2-q" class="tg-move-search" placeholder="${tgLucide('search', 'tg-lucide-btn')} Filtrar arquivos..." style="width:100%" />
+      </div>
+      <div id="mt2-files" class="telegram-files-list"></div>
+    </div>`;
+  root.querySelector('#mt2-refresh').onclick = () => { mt2.files = []; renderMt2Files(root, s); loadMt2Index(true); };
+  root.querySelector('#mt2-change-chat').onclick = async () => { await api.mtSetCloud(null); mt2Refresh(); };
+  const q = root.querySelector('#mt2-q');
+  q && q.addEventListener('input', () => renderMt2FileRows(q.value.trim().toLowerCase()));
+  await loadMt2Index(false);
+}
+
+async function loadMt2Index(force) {
+  const cnt = document.getElementById('mt2-count');
+  const list = document.getElementById('mt2-files');
+  const searchBox = document.getElementById('mt2-search');
+  const r = await api.mtGetIndex(force);
+  if (!r || !r.success) {
+    if (cnt) cnt.textContent = '❌ ' + (r && r.message || 'Falha ao indexar');
+    return;
+  }
+  mt2.files = r.files || [];
+  if (cnt) cnt.textContent = `${mt2.files.length} arquivo(s) de mídia no chat`;
+  if (searchBox) searchBox.style.display = mt2.files.length ? '' : 'none';
+  renderMt2FileRows('');
+}
+
+function renderMt2FileRows(q) {
+  const list = document.getElementById('mt2-files');
+  if (!list) return;
+  list.innerHTML = '';
+  const files = mt2.files.filter(f => !q || (f.fileName || '').toLowerCase().includes(q));
+  if (!files.length) {
+    list.innerHTML = `<div class="tg-empty-state"><p class="maintenance-message" style="margin:0">${q ? 'Nada encontrado.' : 'Nenhuma mídia nesse chat.'}</p></div>`;
+    return;
+  }
+  files.forEach(f => {
+    const row = document.createElement('div');
+    row.className = 'telegram-file-row';
+    const icon = document.createElement('span');
+    icon.className = 'telegram-file-icon tg-file-badge tg-ico-doc';
+    icon.innerHTML = tgLucide(telegramFileIconSvg(f.fileName).icon);
+    const info = document.createElement('div');
+    info.className = 'telegram-file-info';
+    const name = document.createElement('div');
+    name.className = 'telegram-file-name';
+    name.textContent = f.fileName;
+    name.title = f.fileName;
+    const meta = document.createElement('div');
+    meta.className = 'telegram-file-meta';
+    meta.textContent = `${formatBytes(f.size)} • ${new Date(f.date).toLocaleDateString('pt-BR')}`;
+    info.append(name, meta);
+    const acts = document.createElement('div');
+    acts.className = 'tg-row-acts';
+    const dl = tgActBtn('download', 'Baixar', async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      const r = await api.mtDownload(f.id, f.fileName);
+      if (r && r.success) alert(`Salvo em: ${r.path}`);
+      else if (!(r && r.canceled)) alert(r && r.message || 'Falha');
+      b.disabled = false;
+    }, 'telegram-file-dl');
+    acts.appendChild(dl);
+    row.append(icon, info, acts);
+    list.appendChild(row);
+  });
+}
+
+// ── Alternância Bot ⇄ Conta ───────────────────────────────────────────────────
+function mt2SetMode(mode) {
+  const botBtn = document.getElementById('nuvem-mode-bot');
+  const accBtn = document.getElementById('nuvem-mode-account');
+  const botView = document.getElementById('nuvem-bot-view');
+  const accView = document.getElementById('nuvem2-view');
+  if (!botBtn || !accBtn || !botView || !accView) return;
+  const isAcc = mode === 'account';
+  botBtn.classList.toggle('active', !isAcc);
+  accBtn.classList.toggle('active', isAcc);
+  botView.classList.toggle('hidden', isAcc);
+  accView.classList.toggle('hidden', !isAcc);
+  if (isAcc) mt2Refresh();
+}
+document.getElementById('nuvem-mode-bot')?.addEventListener('click', () => mt2SetMode('bot'));
+document.getElementById('nuvem-mode-account')?.addEventListener('click', () => mt2SetMode('account'));

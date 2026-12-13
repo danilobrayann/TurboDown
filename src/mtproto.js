@@ -20,6 +20,10 @@ const CREDS_KEYS = { apiId: 'mtproto.apiId', apiHash: 'mtproto.apiHash' };
 const CLOUD_KEY = 'mtproto.cloudChat';
 const INDEX_KEY = 'mtproto.index';
 
+// Credenciais públicas do app (my.telegram.org) — usuário pode sobrescrever
+// com as próprias via tela de login ("trocar credenciais").
+const DEFAULT_CREDS = { apiId: 38992762, apiHash: '19c82039fa7eaed1b9296af7dc3fa159' };
+
 function init(deps) {
   storeRef = deps.store;
   askUser = deps.askUser || (async () => null);
@@ -31,8 +35,8 @@ function init(deps) {
 function creds() {
   const apiId = parseInt(storeRef.get(CREDS_KEYS.apiId, ''), 10);
   const apiHash = String(storeRef.get(CREDS_KEYS.apiHash, '') || '').trim();
-  if (!apiId || !apiHash) return null;
-  return { apiId, apiHash };
+  if (apiId && apiHash) return { apiId, apiHash };
+  return DEFAULT_CREDS;
 }
 
 function getClient() {

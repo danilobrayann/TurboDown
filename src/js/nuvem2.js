@@ -6,7 +6,8 @@ const mt2 = {
   status: null,
   chats: [],
   files: [],
-  askResolver: null
+  askResolver: null,
+  forceCreds: false
 };
 
 const mt2Root = () => document.getElementById('mt2-root');
@@ -81,7 +82,7 @@ async function mt2Refresh() {
   mt2.status = await api.mtStatus();
   const s = mt2.status;
 
-  if (!s.hasCreds) return renderMt2Creds(root);
+  if (!s.hasCreds || mt2.forceCreds) return renderMt2Creds(root);
   if (!s.authorized) return renderMt2Login(root, s);
   if (!s.cloudChat) return renderMt2ChatPicker(root, s);
   return renderMt2Files(root, s);
@@ -92,16 +93,19 @@ function renderMt2Creds(root) {
     <div class="mt2-card">
       <div class="tg-style-title">${tgLucide('settings', 'tg-lucide-btn')} Conectar sua conta</div>
       <p class="maintenance-message">A Nuvem 2 usa <strong>sua conta</strong> do Telegram (não o bot) — você vê todos os seus chats e escolhe qual vira a nuvem.</p>
-      <p class="maintenance-message">Precisa de <strong>api_id</strong> e <strong>api_hash</strong> grátis em <strong>my.telegram.org → API development tools</strong>.</p>
-      <input type="text" id="mt2-apiid" class="tg-move-search" placeholder="api_id (número)" />
-      <input type="text" id="mt2-apihash" class="tg-move-search" placeholder="api_hash" style="margin-top:8px" />
-      <button id="mt2-save-creds" class="tg-send-confirm">Salvar e continuar</button>
+      <p class="maintenance-message">Usamos credenciais próprias do app — você não precisa configurar nada. Só preencha se quiser usar <strong>suas próprias</strong> credenciais do my.telegram.org (avançado).</p>
+      <input type="text" id="mt2-apiid" class="tg-move-search" placeholder="api_id (opcional)" />
+      <input type="text" id="mt2-apihash" class="tg-move-search" placeholder="api_hash (opcional)" style="margin-top:8px" />
+      <button id="mt2-save-creds" class="tg-send-confirm">${mt2.forceCreds ? 'Salvar credenciais' : 'Usar credenciais próprias'}</button>
+      ${mt2.forceCreds ? '<button id="mt2-creds-back" class="tg-send-confirm" style="margin-top:8px;background:rgba(255,255,255,.1)">Voltar</button>' : ''}
     </div>`;
+  root.querySelector('#mt2-creds-back')?.addEventListener('click', () => { mt2.forceCreds = false; mt2Refresh(); });
   root.querySelector('#mt2-save-creds').onclick = async () => {
     const apiId = root.querySelector('#mt2-apiid').value.trim();
     const apiHash = root.querySelector('#mt2-apihash').value.trim();
     if (!apiId || !apiHash) { alert('Preencha api_id e api_hash'); return; }
     await api.mtSetCreds(apiId, apiHash);
+    mt2.forceCreds = false;
     mt2Refresh();
   };
 }
@@ -120,7 +124,7 @@ function renderMt2Login(root, s) {
   root.querySelector('#mt2-login-qr').onclick = () => doMt2Login('qr');
   root.querySelector('#mt2-login-phone').onclick = () => doMt2Login('phone');
   root.querySelector('#mt2-logout').onclick = async () => { await api.mtLogout(); mt2Refresh(); };
-  root.querySelector('#mt2-edit-creds').onclick = (e) => { e.preventDefault(); api.mtSetCreds('', ''); mt2Refresh(); };
+  root.querySelector('#mt2-edit-creds').onclick = (e) => { e.preventDefault(); mt2.forceCreds = true; mt2Refresh(); };
 }
 
 async function doMt2Login(method) {

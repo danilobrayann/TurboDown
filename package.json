@@ -36,6 +36,7 @@
   },
   "build": {
     "appId": "com.youtubedesktop.app",
+    "npmRebuild": false,
     "productName": "TurboDown",
     "copyright": "Copyright © 2026 TurboDown",
     "files": [

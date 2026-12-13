@@ -186,6 +186,56 @@ api.on('telegram-upload-event', (data) => {
   updateDashUpload();
 });
 
+// ─── Progresso dos downloads da nuvem (mesma barra de status do upload) ──────
+const tgDl = { filesDone: 0, filesTotal: 0, current: '', pct: 0, idleTimer: null };
+
+function updateTelegramDlUI() {
+  if (!telegramCloud || !telegramCloudFill) return;
+  // Upload em andamento tem prioridade na barra
+  if (tgCloud.filesTotal > tgCloud.filesDone || Object.keys(tgCloud.inflight).length) return;
+  const bulk = tgDl.filesTotal > 1;
+  const active = bulk ? tgDl.filesDone < tgDl.filesTotal : !!tgDl.current;
+  if (!active) {
+    if (tgDl.idleTimer) return;
+    tgDl.idleTimer = setTimeout(() => {
+      tgDl.filesDone = tgDl.filesTotal = 0;
+      tgDl.current = ''; tgDl.pct = 0;
+      telegramCloudFill.style.width = '0%';
+      telegramCloudPct.textContent = '0%';
+      telegramCloudLabel.textContent = 'Nuvem Telegram';
+    }, 4000);
+    return;
+  }
+  if (tgDl.idleTimer) { clearTimeout(tgDl.idleTimer); tgDl.idleTimer = null; }
+  const pct = bulk
+    ? Math.min(100, Math.round(((tgDl.filesDone + tgDl.pct / 100) / tgDl.filesTotal) * 100))
+    : tgDl.pct;
+  telegramCloudFill.style.width = `${pct}%`;
+  const hue = 160 - (pct / 100) * 60;
+  telegramCloudFill.style.background = `linear-gradient(90deg, hsl(${hue},85%,55%), hsl(${hue + 40},90%,60%))`;
+  telegramCloudPct.textContent = `${pct}%`;
+  const namePart = tgDl.current ? ` — ${tgDl.current}` : '';
+  telegramCloudLabel.textContent = bulk
+    ? `Baixando ${tgDl.filesDone + 1}/${tgDl.filesTotal}${namePart} — ${tgDl.pct}%`
+    : `Baixando${namePart} — ${pct}%`;
+}
+
+api.on('telegram-download-progress', (d) => {
+  if (!d) return;
+  if (d.total) tgDl.filesTotal = d.total;
+  if (d.finished) {
+    tgDl.filesDone++;
+    if (d.done !== undefined) tgDl.filesDone = d.done;
+    tgDl.current = '';
+    tgDl.pct = 0;
+  } else {
+    tgDl.current = d.fileName || tgDl.current;
+    tgDl.pct = d.percent || 0;
+    if (d.done !== undefined) tgDl.filesDone = d.done;
+  }
+  updateTelegramDlUI();
+});
+
 let tgFolderFilter = '';
 
 // Modal de input próprio — window.prompt() não existe no Electron
@@ -1140,7 +1190,7 @@ function updateTgBulkBar() {
   dlBtn.className = 'btn-secondary btn-xs tg-act-btn'; dlBtn.innerHTML = tgLucide('download', 'tg-lucide-btn') + ' Baixar';
   dlBtn.onclick = async () => {
     dlBtn.disabled = true; dlBtn.textContent = '⏳ Baixando...';
-    const onProg = (p) => { if (p && p.total) dlBtn.textContent = `⏳ ${p.done}/${p.total}`; };
+    const onProg = (p) => { if (p && p.total) dlBtn.textContent = `⏳ ${p.percent ? p.percent + '% · ' : ''}${p.done}/${p.total}`; };
     api.on?.('telegram-download-progress', onProg);
     try {
       const r = await api.telegramDownloadFiles([...tgSelected]);
@@ -1149,6 +1199,10 @@ function updateTgBulkBar() {
         alert(`${r.done} arquivo(s) baixado(s)${r.failed ? `, ${r.failed} falha(s)` : ''} em:\n${r.dir}`);
         if (r.errors && r.errors.length) alert('Erros:\n' + r.errors.join('\n'));
       } else alert(r && r.message || 'Falha no download em massa');
+      // Garante que a barra zere mesmo com partes puladas (dedup de .partNNN)
+      tgDl.filesDone = tgDl.filesTotal || tgDl.filesDone;
+      tgDl.current = ''; tgDl.pct = 0;
+      updateTelegramDlUI();
     } finally {
       api.off?.('telegram-download-progress', onProg);
       dlBtn.disabled = false; dlBtn.innerHTML = tgLucide('download', 'tg-lucide-btn') + ' Baixar';

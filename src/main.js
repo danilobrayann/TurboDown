@@ -788,13 +788,42 @@ ipcMain.handle('open-external-url', (_e, url) => {
   return { success: true };
 });
 
+// Traduz erros do Bot API do Telegram para mensagens claras
+function tgDownloadError(e) {
+  const m = String((e && e.message) || e || '');
+  if (/file is too big|too large/i.test(m)) {
+    return 'Arquivo maior que 20MB: o Bot API do Telegram não baixa arquivos grandes. Reenvie o arquivo (o TurboDown agora divide em partes menores) ou use a Nuvem 2.';
+  }
+  return m;
+}
+
+function sendTelegramDownloadProgress(payload) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('telegram-download-progress', payload);
+  }
+}
+
 // Baixa uma entrada da nuvem direto pra um caminho de destino (sem diálogo).
 // Usado tanto pelo download unitário quanto pelo download em massa.
-async function downloadTelegramEntryTo(entry, bot, destPath) {
+// onProgress(loaded, total) é chamado ~4x/seg durante a gravação.
+async function downloadTelegramEntryTo(entry, bot, destPath, onProgress = null) {
   const { Readable } = require('stream');
+  const partBytes = Array.isArray(entry.parts)
+    ? entry.parts.reduce((s, p) => s + (p.size || 0), 0) : 0;
+  const totalBytes = entry.size || partBytes || 0;
+  let lastReport = 0;
+  const report = (loaded, total) => {
+    if (!onProgress) return;
+    const now = Date.now();
+    const t = total || totalBytes;
+    if (now - lastReport < 200 && loaded < t) return;
+    lastReport = now;
+    onProgress(loaded, t);
+  };
   // Arquivo fatiado: baixa todas as partes e remonta num arquivo só (streaming)
   if (entry.isSplit && Array.isArray(entry.parts) && entry.parts.length > 1) {
     const ws = fs.createWriteStream(destPath);
+    let written = 0;
     try {
       for (let i = 0; i < entry.parts.length; i++) {
         const pt = entry.parts[i];
@@ -806,13 +835,16 @@ async function downloadTelegramEntryTo(entry, bot, destPath) {
         const rs = Readable.fromWeb(res.body);
         for await (const chunk of rs) {
           if (!ws.write(chunk)) await new Promise(r => ws.once('drain', r));
+          written += chunk.length;
+          report(written, totalBytes);
         }
       }
       await new Promise((res, rej) => { ws.end(); ws.on('finish', res); ws.on('error', rej); });
+      if (onProgress) onProgress(totalBytes || written, totalBytes);
       return { success: true, path: destPath, parts: entry.parts.length };
     } catch (e) {
       try { ws.destroy(); fs.unlinkSync(destPath); } catch (e2) {}
-      return { success: false, message: e.message };
+      return { success: false, message: tgDownloadError(e) };
     }
   }
 
@@ -830,18 +862,24 @@ async function downloadTelegramEntryTo(entry, bot, destPath) {
       .sort((a, b) => a.p.num - b.p.num);
     if (siblings.length > 1) {
       const chunks = [];
+      const sibTotal = siblings.reduce((s, x) => s + (x.f.size || 0), 0);
+      let sibWritten = 0;
       for (const s of siblings) {
         try {
           const info = await bot.getFile(s.f.fileId);
           if (!info || !info.file_path) return { success: false, message: `Parte ${s.p.num} indisponível` };
           const res = await fetch(bot.fileDownloadUrl(info.file_path));
           if (!res.ok) return { success: false, message: `Falha ao baixar parte ${s.p.num}` };
-          chunks.push(Buffer.from(await res.arrayBuffer()));
+          const buf = Buffer.from(await res.arrayBuffer());
+          chunks.push(buf);
+          sibWritten += buf.length;
+          report(sibWritten, sibTotal || totalBytes);
         } catch (e) {
-          return { success: false, message: `Erro na parte ${s.p.num}: ${e.message}` };
+          return { success: false, message: `Erro na parte ${s.p.num}: ${tgDownloadError(e)}` };
         }
       }
       fs.writeFileSync(destPath, Buffer.concat(chunks));
+      if (onProgress) onProgress(sibTotal || sibWritten, sibTotal || totalBytes);
       return { success: true, path: destPath, parts: siblings.length };
     }
   }
@@ -850,12 +888,26 @@ async function downloadTelegramEntryTo(entry, bot, destPath) {
     const info = await bot.getFile(entry.fileId);
     if (!info || !info.file_path) return { success: false, message: 'Arquivo indisponível no Telegram' };
     const res = await fetch(bot.fileDownloadUrl(info.file_path));
-    if (!res.ok) return { success: false, message: `Falha no download (${res.status})` };
-    const buffer = Buffer.from(await res.arrayBuffer());
-    fs.writeFileSync(destPath, buffer);
+    if (!res.ok || !res.body) return { success: false, message: `Falha no download (${res.status})` };
+    const total = Number(res.headers.get('content-length')) || totalBytes;
+    const ws = fs.createWriteStream(destPath);
+    let loaded = 0;
+    try {
+      const rs = Readable.fromWeb(res.body);
+      for await (const chunk of rs) {
+        if (!ws.write(chunk)) await new Promise(r => ws.once('drain', r));
+        loaded += chunk.length;
+        report(loaded, total);
+      }
+      await new Promise((res2, rej) => { ws.end(); ws.on('finish', res2); ws.on('error', rej); });
+    } catch (e2) {
+      try { ws.destroy(); fs.unlinkSync(destPath); } catch (e3) {}
+      return { success: false, message: tgDownloadError(e2) };
+    }
+    if (onProgress) onProgress(loaded, total);
     return { success: true, path: destPath };
   } catch (e) {
-    return { success: false, message: e.message };
+    return { success: false, message: tgDownloadError(e) };
   }
 }
 
@@ -870,7 +922,15 @@ ipcMain.handle('telegram-download-file', async (_event, id) => {
     defaultPath: path.join(app.getPath('downloads'), entry.fileName)
   });
   if (save.canceled || !save.filePath) return { success: false, canceled: true };
-  return downloadTelegramEntryTo(entry, bot, save.filePath);
+  const size = entry.size || 0;
+  const r = await downloadTelegramEntryTo(entry, bot, save.filePath, (loaded, total) => {
+    sendTelegramDownloadProgress({
+      fileName: entry.fileName, loaded, size: total || size,
+      percent: total ? Math.min(100, Math.floor((loaded / total) * 100)) : 0
+    });
+  });
+  sendTelegramDownloadProgress({ fileName: entry.fileName, percent: 100, finished: true, size });
+  return r;
 });
 
 // Download em massa: escolhe UMA pasta e baixa todos os ids selecionados
@@ -926,11 +986,18 @@ ipcMain.handle('telegram-download-files', async (_event, ids) => {
       while (fs.existsSync(path.join(destDir, `${stem} (${n})${ext}`))) n++;
       dest = path.join(destDir, `${stem} (${n})${ext}`);
     }
-    const r = await downloadTelegramEntryTo(entry, bot, dest);
+    const fileSize = entry.size || 0;
+    const r = await downloadTelegramEntryTo(entry, bot, dest, (loaded, size) => {
+      sendTelegramDownloadProgress({
+        done: done + failed, total: list.length, fileName: entry.fileName,
+        loaded, size: size || fileSize,
+        percent: size ? Math.min(100, Math.floor((loaded / size) * 100)) : 0
+      });
+    });
     if (r.success) done++; else { failed++; results.push(`${entry.fileName}: ${r.message || 'falha'}`); }
     // Progresso pro renderer
     if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('telegram-download-progress', { done: done + failed, total: list.length, fileName: entry.fileName });
+      mainWindow.webContents.send('telegram-download-progress', { done: done + failed, total: list.length, fileName: entry.fileName, percent: 100, finished: true, size: fileSize });
     }
   }
   return { success: failed === 0, done, failed, dir: destDir, errors: results.slice(0, 10) };
@@ -1458,7 +1525,7 @@ ipcMain.handle('telegram-preview-file', async (_event, id) => {
     fs.writeFileSync(tmp, Buffer.from(await res.arrayBuffer()));
     return { success: true, path: tmp, name: entry.fileName, ext };
   } catch (e) {
-    return { success: false, message: e.message };
+    return { success: false, message: tgDownloadError(e) };
   }
 });
 
@@ -1855,7 +1922,9 @@ async function doTelegramUpload(filePath, title, mediaType = 'document', downloa
     }
 
     const stats = fs.statSync(uploadPath);
-    const MAXUP = 45 * 1024 * 1024;
+    // getFile do Bot API só baixa até 20MB — partes de 19MB garantem que
+    // tudo que sobe pela nuvem consiga ser baixado de volta.
+    const MAXUP = 19 * 1024 * 1024;
     if (stats.size > MAXUP) {
       // Arquivo grande: fatia e sobe parte por parte — extrai cada parte com
       // stream async (não bloqueia o app) e apaga depois de enviar.

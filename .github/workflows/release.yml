@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+
+      # Dependências do app (electron, electron-builder, telegram...)
+      - run: npm ci
+
+      # Interface React (gera src/ui-dist, incluída no build)
+      - run: npm ci
+        working-directory: ui
+      - run: npm run build
+        working-directory: ui
+
+      # Binários que o afterPack copia para resources/bin
+      - name: Baixar yt-dlp
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force bin | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile "bin/yt-dlp.exe"
+
+      - name: Baixar FFmpeg
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -OutFile "$env:TEMP\ffmpeg-build.zip"
+          Expand-Archive "$env:TEMP\ffmpeg-build.zip" "$env:TEMP\ffmpeg-build" -Force
+          $ff = Get-ChildItem "$env:TEMP\ffmpeg-build" -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          $fp = Get-ChildItem "$env:TEMP\ffmpeg-build" -Recurse -Filter ffprobe.exe | Select-Object -First 1
+          if (-not $ff -or -not $fp) { throw "ffmpeg/ffprobe não encontrados no pacote" }
+          Copy-Item $ff.FullName "bin\ffmpeg.exe"
+          Copy-Item $fp.FullName "bin\ffprobe.exe"
+
+      # Gera instalador NSIS + portable e publica no GitHub Release da tag
+      - name: Build e publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win --publish always

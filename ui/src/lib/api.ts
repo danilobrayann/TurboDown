@@ -104,6 +104,7 @@ export interface IpcEvents {
   'telegram-login-timeout': any
   'telegram-upload-event': TelegramUploadEvent
   'telegram-files-changed': any
+  'telegram-download-progress': any
 }
 
 // ── Contrato da API ─────────────────────────────────────────────────────────

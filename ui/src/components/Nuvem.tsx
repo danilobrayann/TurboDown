@@ -245,6 +245,8 @@ export function Nuvem() {
   // Progresso do upload (eventos telegram-upload-event)
   const [cloud, setCloud] = useState({ pct: 0, label: 'Nuvem Telegram', hue: 210 })
   const cloudRef = useRef({ total: 0, done: 0, inflight: {} as Record<string, { loaded: number; size: number }>, name: '' })
+  // Progresso do download da nuvem (eventos telegram-download-progress)
+  const [dl, setDl] = useState({ pct: 0, label: '' })
   const wrapRef = useRef<HTMLDivElement>(null)
 
   const ask = useCallback((msg: string, def = '') => new Promise<string | null>((resolve) => {
@@ -290,6 +292,22 @@ export function Nuvem() {
         ? (c.done >= c.total ? `Concluído — ${c.done} arquivo(s)` : `Enviando ${c.done + 1}/${c.total}${c.name ? ` — ${c.name}` : ''}`)
         : (Object.keys(c.inflight).length ? `Enviando${c.name ? ` — ${c.name}` : ''} — ${pct2}%` : 'Nuvem Telegram'),
     })
+  }), [])
+
+  // Eventos de download → barra de progresso da nuvem
+  useEffect(() => api.on?.('telegram-download-progress', (d: any) => {
+    if (!d) return
+    if (d.finished) {
+      setDl({ pct: 100, label: `Concluído — ${d.fileName || 'arquivo'}` })
+      setTimeout(() => setDl({ pct: 0, label: '' }), 4000)
+      return
+    }
+    const pct = d.percent || 0
+    const name = d.fileName ? ` — ${d.fileName}` : ''
+    const label = d.total && d.total > 1
+      ? `Baixando ${(d.done || 0) + 1}/${d.total}${name} — ${pct}%`
+      : `Baixando${name} — ${pct}%`
+    setDl({ pct, label })
   }), [])
 
   // ── Dados derivados ──
@@ -492,6 +510,14 @@ export function Nuvem() {
           </div>
           <span className="tg-cloud-pct">{cloudPct}%</span>
         </div>
+        {dl.label && (
+          <div style={{ marginTop: 8 }}>
+            <div className="tg-cloud-label">{dl.label}</div>
+            <div className="tg-cloud-bar">
+              <div className="tg-cloud-fill" style={{ width: `${dl.pct}%`, background: 'linear-gradient(90deg, hsl(160,85%,55%), hsl(200,90%,60%))' }} />
+            </div>
+          </div>
+        )}
         <div className="tg-cloud-actions">
           <button className="tg-btn-secondary" onClick={async () => {
             const r = await api.telegramPickUploadFile(folderPath)

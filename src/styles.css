@@ -5014,6 +5014,48 @@ body.transparent-mode .nav {
   background: #fff; border-radius: 12px; margin: 8px 0;
 }
 .mt2-qr-img { width: 280px; height: 280px; image-rendering: pixelated; }
-.mt2-qr-hint { font-size: 11px; color: var(--text-dim, #9aa4b2); text-align: center; margin: 6px 0 0; }
-.mt2-qr-overlay .tg-style-box { min-width: 340px; max-width: 380px; text-align: center; }
-.mt2-qr-overlay .tg-send-confirm { width: 100%; margin-top: 10px; }
+
+/* Modal de login QR — estilo Telegram Web */
+.mt2-qr-modal {
+  position: relative;
+  width: 360px; max-width: 92vw;
+  background: var(--card-bg, #17212b);
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 16px;
+  padding: 28px 28px 20px;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0,0,0,.5);
+  animation: mt2-qr-in .25s ease;
+}
+@keyframes mt2-qr-in { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
+.mt2-qr-close {
+  position: absolute; top: 10px; right: 12px;
+  background: none; border: none; color: var(--text-dim, #7d8b99);
+  font-size: 22px; line-height: 1; cursor: pointer; padding: 4px 8px;
+}
+.mt2-qr-close:hover { color: var(--text, #fff); }
+.mt2-qr-title { font-size: 20px; font-weight: 700; color: var(--text, #fff); margin-bottom: 4px; }
+.mt2-qr-sub { font-size: 13px; color: var(--text-dim, #7d8b99); margin-bottom: 18px; }
+.mt2-qr-box {
+  display: inline-flex; justify-content: center; align-items: center;
+  background: #fff; border-radius: 14px; padding: 14px;
+  box-shadow: 0 4px 20px rgba(0,0,0,.35);
+}
+.mt2-qr-steps {
+  list-style: none; margin: 18px 0 0; padding: 0;
+  font-size: 13px; color: var(--text-dim, #7d8b99); line-height: 1.9; text-align: left;
+}
+.mt2-qr-steps b { color: var(--text, #e8eef4); font-weight: 600; }
+.mt2-qr-steps li::before { content: '•'; color: var(--accent, #4a9eff); margin-right: 8px; }
+.mt2-qr-links {
+  display: flex; justify-content: center; gap: 24px;
+  margin-top: 20px; padding-top: 14px;
+  border-top: 1px solid rgba(255,255,255,.07);
+}
+.mt2-qr-links a {
+  color: var(--accent, #4a9eff); font-size: 13px; font-weight: 600;
+  text-decoration: none; cursor: pointer;
+}
+.mt2-qr-links a:hover { text-decoration: underline; }
+.mt2-ask-actions { display: flex; gap: 10px; margin-top: 12px; }
+.mt2-ask-actions .tg-send-confirm { flex: 1; margin-top: 0; }

@@ -675,13 +675,14 @@ ipcMain.handle('telegram-restore-index-backup', (_e, { file } = {}) => {
 // ===== Links salvos na nuvem =====
 const LINK_URL_RE = /^https?:\/\//i;
 
-ipcMain.handle('telegram-add-link', (_e, { url, title, folder } = {}) => {
+ipcMain.handle('telegram-add-link', async (_e, { url, title, folder } = {}) => {
   const u = String(url || '').trim();
   if (!LINK_URL_RE.test(u)) return { success: false, message: 'URL inválida — use http:// ou https://' };
+  const t = String(title || '').trim();
   const list = getTelegramFiles();
   const entry = {
     id: `link-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    fileName: String(title || '').trim() || u,
+    fileName: t || u,
     url: u,
     isLink: true,
     size: 0,
@@ -689,10 +690,21 @@ ipcMain.handle('telegram-add-link', (_e, { url, title, folder } = {}) => {
     folder: String(folder || '').trim(),
     source: 'link'
   };
+  // Manda o link pro grupo da nuvem via bot — vira item real do Telegram
+  const bot = ensureTelegramBot();
+  let sentToCloud = false;
+  if (bot && telegramChatId) {
+    try {
+      const sent = await bot.sendMessage(telegramChatId, t ? `🔗 ${t}\n${u}` : `🔗 ${u}`);
+      entry.messageId = sent && sent.message_id;
+      entry.chatId = String(telegramChatId);
+      sentToCloud = true;
+    } catch (e) { tgBackupLog(`add-link: falha ao enviar pro bot — ${e.message}`); }
+  }
   list.push(entry);
   store.set('telegramFiles', list.slice(-500));
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('telegram-files-changed');
-  return { success: true, entry };
+  return { success: true, entry, sentToCloud };
 });
 
 ipcMain.handle('telegram-send-link', async (_e, { url, title, chatId } = {}) => {

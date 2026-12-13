@@ -25,19 +25,30 @@ api.on && api.on('mtproto-ask', async (data) => {
     let ov = document.querySelector('.mt2-qr-overlay');
     if (!ov) {
       ov = document.createElement('div');
-      ov.className = 'tg-style-overlay mt2-ask-overlay mt2-qr-overlay';
+      ov.className = 'tg-style-overlay mt2-qr-overlay';
       const box = document.createElement('div');
-      box.className = 'tg-style-box tg-move-box';
+      box.className = 'mt2-qr-modal';
       box.innerHTML = `
-        <div class="tg-style-title" style="text-align:center">📱 Login na conta Telegram</div>
-        <div class="mt2-qr-box"><img class="mt2-qr-img" alt="QR Login" /></div>
-        <p class="maintenance-message" style="margin:8px 0 0;text-align:center;line-height:1.7">Abra o Telegram no celular →<br><strong>Aparelhos conectados</strong> → <strong>Conectar aparelho</strong><br>e aponte a câmera para o QR</p>
-        <p class="mt2-qr-hint">O QR renova sozinho — pode deixar esta janela aberta.</p>
-        <button class="tg-send-confirm mt2-qr-cancel">Cancelar</button>`;
+        <button class='mt2-qr-close' title='Fechar'>×</button>
+        <div class='mt2-qr-title'>Login no TurboDown</div>
+        <div class='mt2-qr-sub'>Conecte sua conta do Telegram escaneando o QR</div>
+        <div class='mt2-qr-box'><img class='mt2-qr-img' alt='QR Login' /></div>
+        <ol class='mt2-qr-steps'>
+          <li>Abra o <b>Telegram</b> no celular</li>
+          <li>Vá em <b>Aparelhos conectados</b> → <b>Conectar aparelho</b></li>
+          <li>Aponte a câmera para este QR</li>
+        </ol>
+        <div class='mt2-qr-links'>
+          <a href='#' class='mt2-qr-phone'>Usar número de telefone</a>
+          <a href='#' class='mt2-qr-cancel'>Cancelar</a>
+        </div>`;
       ov.appendChild(box);
       document.body.appendChild(ov);
       const cancelQr = () => { ov.remove(); api.mtCancelAsk && api.mtCancelAsk(); api.mtLogout(); };
-      ov.querySelector('.mt2-qr-cancel').addEventListener('click', cancelQr);
+      const toPhone = (e) => { e.preventDefault(); cancelQr(); setTimeout(() => doMt2Login('phone'), 300); };
+      ov.querySelector('.mt2-qr-close').addEventListener('click', cancelQr);
+      ov.querySelector('.mt2-qr-cancel').addEventListener('click', (e) => { e.preventDefault(); cancelQr(); });
+      ov.querySelector('.mt2-qr-phone').addEventListener('click', toPhone);
       ov.addEventListener('click', (e) => { if (e.target === ov) cancelQr(); });
     }
     const img = ov.querySelector('.mt2-qr-img');
@@ -50,8 +61,10 @@ api.on && api.on('mtproto-ask', async (data) => {
   showMt2Modal(`
     <div class="tg-style-title">${tgLucide('settings', 'tg-lucide-btn')} ${labels[type] || 'Login'}</div>
     <input type="${isPw ? 'password' : 'text'}" class="tg-move-search mt2-ask-input" placeholder="${labels[type] || ''}" />
-    <button class="tg-send-confirm mt2-ask-ok">Confirmar</button>
-    <button class="tg-send-confirm mt2-modal-cancel" style="margin-top:6px;background:rgba(255,255,255,.08)">Cancelar</button>`);
+    <div class="mt2-ask-actions">
+      <button class="tg-send-confirm mt2-ask-ok">Confirmar</button>
+      <button class="tg-send-confirm mt2-modal-cancel" style="background:rgba(255,255,255,.08)">Cancelar</button>
+    </div>`);
   const inp = document.querySelector('.mt2-ask-input');
   const ok = document.querySelector('.mt2-ask-ok');
   const cancel = document.querySelector('.mt2-modal-cancel');

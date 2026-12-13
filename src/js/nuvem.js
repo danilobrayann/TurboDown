@@ -1031,9 +1031,14 @@ async function renderTelegramFiles() {
         acts.append(res, pur);
       } else if (f.isLink) {
         const open = tgActBtn('link-2', 'Abrir link', (e) => { e.stopPropagation(); api.openExternalUrl(f.url); });
+        const copy = tgActBtn('copy', 'Copiar link', async (e) => {
+          e.stopPropagation();
+          try { await navigator.clipboard.writeText(f.url); } catch (_) { prompt('Copie o link:', f.url); return; }
+          const b = e.currentTarget; const old = b.innerHTML; b.innerHTML = tgLucide('check'); setTimeout(() => { b.innerHTML = old; }, 1200);
+        });
         const send = tgActBtn('send', 'Enviar link pra destinos', (e) => { e.stopPropagation(); showTgSendPicker([f.id], 'links'); });
         const del = tgActBtn('trash-2', 'Remover link', async (e) => { const b = e.currentTarget; b.disabled = true; await api.telegramDeleteFile(f.id); tgSelected.delete(f.id); renderTelegramFiles(); }, 'telegram-file-del');
-        acts.append(open, send, del);
+        acts.append(open, copy, send, del);
       } else {
         const dl = tgActBtn('download', 'Baixar da nuvem', async (e) => { const b = e.currentTarget; b.disabled = true; const r = await api.telegramDownloadFile(f.id); if (r && r.success) alert(`Salvo em: ${r.path}`); else if (!(r && r.canceled)) alert(r && r.message || 'Falha'); b.disabled = false; }, 'telegram-file-dl');
         const del = tgActBtn('trash-2', 'Mover para lixeira', async (e) => { const b = e.currentTarget; b.disabled = true; await api.telegramDeleteFile(f.id); tgSelected.delete(f.id); renderTelegramFiles(); }, 'telegram-file-del');
@@ -1374,16 +1379,16 @@ if (btnAddLink) {
       <div class="tg-style-title">${tgLucide('link-2', 'tg-lucide-btn')} Salvar link na nuvem</div>
       <input type="url" class="tg-move-search tg-link-url" placeholder="https://..." />
       <input type="text" class="tg-move-search tg-link-title" placeholder="Título (opcional)" />
-      <button class="tg-send-confirm tg-link-save">Salvar link</button>`;
+      <button class="tg-send-confirm tg-link-save">📨 Enviar pra nuvem</button>`;
     const urlIn = box.querySelector('.tg-link-url');
     const titleIn = box.querySelector('.tg-link-title');
     const save = box.querySelector('.tg-link-save');
     save.onclick = async () => {
       const url = urlIn.value.trim();
       if (!url) { urlIn.focus(); return; }
-      save.disabled = true; save.textContent = '⏳ Salvando...';
+      save.disabled = true; save.textContent = '⏳ Enviando...';
       const r = await api.telegramAddLink({ url, title: titleIn.value.trim(), folder: tgFolderPath || '' });
-      if (r && r.success) { ov.remove(); renderTelegramFiles(); }
+      if (r && r.success) { ov.remove(); renderTelegramFiles(); if (r.sentToCloud === false) alert('⚠️ Link salvo só localmente — o bot não está conectado pra enviar ao grupo.'); }
       else { alert('❌ ' + (r && r.message || 'Falha ao salvar link')); save.disabled = false; save.textContent = 'Salvar link'; }
     };
     urlIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') titleIn.focus(); });

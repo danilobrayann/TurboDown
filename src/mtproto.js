@@ -84,14 +84,22 @@ async function login(method) {
   const authParams = {
     apiId: c.apiId,
     apiHash: c.apiHash,
-    onError: (err) => { throw err; }
+    onError: (err) => { throw err; },
+    password: async () => {
+      const pw = await askUser('password', {});
+      if (!pw) throw new Error('Login cancelado');
+      return pw;
+    }
   };
 
   if (method === 'qr') {
+    // client.start() sem phoneNumber cai no fluxo de BOT — pra QR de usuário
+    // é preciso chamar signInUserWithQrCode diretamente
     authParams.qrCode = async ({ token }) => {
       const url = 'tg://login?token=' + Buffer.from(token).toString('base64url');
       await askUser('qr', { url });
     };
+    await client.signInUserWithQrCode({ apiId: c.apiId, apiHash: c.apiHash }, authParams);
   } else {
     authParams.phoneNumber = async () => {
       const phone = await askUser('phone', {});
@@ -103,14 +111,8 @@ async function login(method) {
       if (!code) throw new Error('Login cancelado');
       return String(code).trim();
     };
+    await client.start(authParams);
   }
-  authParams.password = async () => {
-    const pw = await askUser('password', {});
-    if (!pw) throw new Error('Login cancelado');
-    return pw;
-  };
-
-  await client.start(authParams);
   sessionString = client.session.save();
   storeRef.set(SESSION_KEY, sessionString);
   indexCache = null;

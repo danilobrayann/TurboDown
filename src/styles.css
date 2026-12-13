@@ -5014,3 +5014,6 @@ body.transparent-mode .nav {
   background: #fff; border-radius: 12px; margin: 8px 0;
 }
 .mt2-qr-img { width: 280px; height: 280px; image-rendering: pixelated; }
+.mt2-qr-hint { font-size: 11px; color: var(--text-dim, #9aa4b2); text-align: center; margin: 6px 0 0; }
+.mt2-qr-overlay .tg-style-box { min-width: 340px; max-width: 380px; text-align: center; }
+.mt2-qr-overlay .tg-send-confirm { width: 100%; margin-top: 10px; }

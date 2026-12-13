@@ -16,6 +16,7 @@ const esc = (s) => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 // ── Ponte de perguntas do login (main → renderer) ────────────────────────────
 function mt2Answer(value) {
   if (mt2.askResolver) { const r = mt2.askResolver; mt2.askResolver = null; r(value); }
+  api.mtAnswer && api.mtAnswer(value);
 }
 api.on && api.on('mtproto-ask', async (data) => {
   const { type } = data;
@@ -28,13 +29,14 @@ api.on && api.on('mtproto-ask', async (data) => {
       const box = document.createElement('div');
       box.className = 'tg-style-box tg-move-box';
       box.innerHTML = `
-        <div class="tg-style-title">${tgLucide('link-2', 'tg-lucide-btn')} Escaneie o QR no Telegram</div>
+        <div class="tg-style-title" style="text-align:center">📱 Login na conta Telegram</div>
         <div class="mt2-qr-box"><img class="mt2-qr-img" alt="QR Login" /></div>
-        <p class="maintenance-message" style="margin:8px 0 0">Abra o Telegram → Aparelhos conectados → Conectar aparelho</p>
+        <p class="maintenance-message" style="margin:8px 0 0;text-align:center;line-height:1.7">Abra o Telegram no celular →<br><strong>Aparelhos conectados</strong> → <strong>Conectar aparelho</strong><br>e aponte a câmera para o QR</p>
+        <p class="mt2-qr-hint">O QR renova sozinho — pode deixar esta janela aberta.</p>
         <button class="tg-send-confirm mt2-qr-cancel">Cancelar</button>`;
       ov.appendChild(box);
       document.body.appendChild(ov);
-      const cancelQr = () => { ov.remove(); mt2Answer(null); api.mtLogout(); };
+      const cancelQr = () => { ov.remove(); api.mtCancelAsk && api.mtCancelAsk(); api.mtLogout(); };
       ov.querySelector('.mt2-qr-cancel').addEventListener('click', cancelQr);
       ov.addEventListener('click', (e) => { if (e.target === ov) cancelQr(); });
     }

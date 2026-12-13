@@ -7,7 +7,10 @@ const mt2 = {
   chats: [],
   files: [],
   askResolver: null,
-  forceCreds: false
+  forceCreds: false,
+  sel: new Set(),
+  folder: '',
+  folders: ['']
 };
 
 const mt2Root = () => document.getElementById('mt2-root');
@@ -233,82 +236,542 @@ async function renderMt2ChatPicker(root, s) {
 }
 
 async function renderMt2Files(root, s) {
+
   root.innerHTML = `
-    <div class="mt2-card">
-      <div class="tg-style-title" style="display:flex;justify-content:space-between;align-items:center">
-        <span>${tgLucide('cloud', 'tg-lucide-btn')} ${esc(s.cloudChat?.title || 'Nuvem')}</span>
-        <span>
-          <button id="mt2-refresh" class="btn-ghost btn-xs">↻ Atualizar</button>
-          <button id="mt2-change-chat" class="btn-ghost btn-xs">Trocar chat</button>
-        </span>
+
+    <div class="mt2-cloud">
+
+      <div class="mt2-cloud-head">
+
+        <div class="mt2-cloud-id">
+
+          <div class="mt2-cloud-title">${tgLucide('cloud', 'tg-lucide-btn')} <span id="mt2-chat-name"></span></div>
+
+          <div class="mt2-cloud-sub" id="mt2-count">Carregando arquivos…</div>
+
+        </div>
+
+        <div class="mt2-cloud-actions">
+
+          <button id="mt2-upload" class="mt2-btn-primary">${tgLucide('upload', 'tg-lucide-btn')} Enviar arquivos</button>
+
+          <button id="mt2-refresh" class="btn-ghost btn-xs" title="Atualizar">${tgLucide('rotate-ccw', 'tg-lucide-btn')}</button>
+
+          <button id="mt2-change-chat" class="btn-ghost btn-xs" title="Trocar chat">${tgLucide('settings', 'tg-lucide-btn')}</button>
+
+          <button id="mt2-sync" class="btn-ghost btn-xs" title="Sincronizar pasta local">${tgLucide('hard-drive', 'tg-lucide-btn')}</button>
+
+        </div>
+
       </div>
-      <p class="maintenance-message" id="mt2-count">Carregando arquivos…</p>
-      <div id="mt2-search" class="tg-move-search" style="display:none">
-        <input type="text" id="mt2-q" class="tg-move-search" placeholder="${tgLucide('search', 'tg-lucide-btn')} Filtrar arquivos..." style="width:100%" />
+
+      <div class="mt2-sync-info" id="mt2-sync-info"></div>
+
+      <div id="mt2-upload-bar" class="mt2-upload-bar hidden">
+
+        <div class="mt2-upload-fill"></div>
+
+        <span class="mt2-upload-txt"></span>
+
       </div>
-      <div id="mt2-files" class="telegram-files-list"></div>
+
+      <div class="mt2-toolbar">
+
+        <div id="mt2-folders" class="mt2-folders"></div>
+
+        <div class="mt2-search-wrap">${tgLucide('search', 'tg-lucide-btn')}<input id="mt2-q" class="mt2-search" placeholder="Filtrar arquivos..." /></div>
+
+      </div>
+
+      <div id="mt2-selbar" class="mt2-selbar hidden">
+
+        <span id="mt2-selcount" class="mt2-selcount"></span>
+
+        <button id="mt2-sel-move" class="mt2-sel-btn">${tgLucide('folder-input', 'tg-lucide-btn')} Mover para…</button>
+
+        <button id="mt2-sel-del" class="mt2-sel-btn mt2-sel-del">${tgLucide('trash-2', 'tg-lucide-btn')} Excluir</button>
+
+        <button id="mt2-sel-clear" class="mt2-sel-btn">Limpar</button>
+
+      </div>
+
+      <div id="mt2-files" class="mt2-grid"></div>
+
     </div>`;
-  root.querySelector('#mt2-refresh').onclick = () => { mt2.files = []; renderMt2Files(root, s); loadMt2Index(true); };
+
+  const nameEl = root.querySelector('#mt2-chat-name');
+
+  if (nameEl) nameEl.textContent = s.cloudChat?.title || 'Nuvem';
+
+  root.querySelector('#mt2-refresh').onclick = () => { mt2.files = []; loadMt2Index(true); };
+
   root.querySelector('#mt2-change-chat').onclick = async () => { await api.mtSetCloud(null); mt2Refresh(); };
-  const q = root.querySelector('#mt2-q');
-  q && q.addEventListener('input', () => renderMt2FileRows(q.value.trim().toLowerCase()));
+
+  root.querySelector('#mt2-upload').onclick = mt2UploadFiles;
+
+  root.querySelector('#mt2-sync').onclick = mt2SyncToggle;
+
+  loadMt2SyncInfo();
+
+  root.querySelector('#mt2-q').addEventListener('input', (e) => renderMt2FileRows(e.target.value.trim().toLowerCase()));
+
+  root.querySelector('#mt2-sel-move').onclick = () => showMt2FolderPicker([...mt2.sel]);
+
+  root.querySelector('#mt2-sel-del').onclick = mt2DeleteSelected;
+
+  root.querySelector('#mt2-sel-clear').onclick = () => { mt2.sel.clear(); renderMt2FileRows(document.getElementById('mt2-q')?.value.trim().toLowerCase() || ''); };
+
+  await loadMt2Folders();
+
   await loadMt2Index(false);
+
 }
+
+
+
+async function loadMt2Folders() {
+
+  const bar = document.getElementById('mt2-folders');
+
+  if (!bar) return;
+
+  const r = await api.mtListFolders();
+
+  mt2.folders = (r && r.folders) || [''];
+
+  bar.innerHTML = '';
+
+  const mkChip = (label, val, icon) => {
+
+    const c = document.createElement('button');
+
+    c.className = 'mt2-folder-chip' + (mt2.folder === val ? ' active' : '');
+
+    c.innerHTML = (icon ? tgLucide(icon, 'tg-lucide-btn') : '') + `<span>${esc(label)}</span>`;
+
+    c.onclick = () => { mt2.folder = val; loadMt2Folders(); renderMt2FileRows(document.getElementById('mt2-q')?.value.trim().toLowerCase() || ''); };
+
+    bar.appendChild(c);
+
+  };
+
+  mkChip('Todos', '', 'layout-grid');
+
+  mt2.folders.filter(f => f).forEach(f => mkChip(f, f, 'folder'));
+
+  const add = document.createElement('button');
+
+  add.className = 'mt2-folder-chip mt2-folder-add';
+
+  add.innerHTML = tgLucide('plus', 'tg-lucide-btn') + '<span>Nova pasta</span>';
+
+  add.onclick = async () => {
+
+    const name = prompt('Nome da nova pasta:');
+
+    if (!name || !name.trim()) return;
+
+    await api.mtEnsureFolder(name.trim());
+
+    loadMt2Folders();
+
+  };
+
+  bar.appendChild(add);
+
+}
+
+
 
 async function loadMt2Index(force) {
+
   const cnt = document.getElementById('mt2-count');
-  const list = document.getElementById('mt2-files');
-  const searchBox = document.getElementById('mt2-search');
+
   const r = await api.mtGetIndex(force);
+
   if (!r || !r.success) {
+
     if (cnt) cnt.textContent = '❌ ' + (r && r.message || 'Falha ao indexar');
+
     return;
+
   }
+
   mt2.files = r.files || [];
-  if (cnt) cnt.textContent = `${mt2.files.length} arquivo(s) de mídia no chat`;
-  if (searchBox) searchBox.style.display = mt2.files.length ? '' : 'none';
-  renderMt2FileRows('');
+
+  mt2.sel = new Set([...mt2.sel].filter(id => mt2.files.some(f => f.id === id)));
+
+  if (cnt) {
+
+    const total = mt2.files.reduce((a, f) => a + (f.size || 0), 0);
+
+    cnt.textContent = `${mt2.files.length} arquivo(s) • ${formatBytes(total)}`;
+
+  }
+
+  renderMt2FileRows(document.getElementById('mt2-q')?.value.trim().toLowerCase() || '');
+
 }
 
-function renderMt2FileRows(q) {
-  const list = document.getElementById('mt2-files');
-  if (!list) return;
-  list.innerHTML = '';
-  const files = mt2.files.filter(f => !q || (f.fileName || '').toLowerCase().includes(q));
-  if (!files.length) {
-    list.innerHTML = `<div class="tg-empty-state"><p class="maintenance-message" style="margin:0">${q ? 'Nada encontrado.' : 'Nenhuma mídia nesse chat.'}</p></div>`;
-    return;
-  }
-  files.forEach(f => {
-    const row = document.createElement('div');
-    row.className = 'telegram-file-row';
-    const icon = document.createElement('span');
-    icon.className = 'telegram-file-icon tg-file-badge tg-ico-doc';
-    icon.innerHTML = tgLucide(telegramFileIconSvg(f.fileName).icon);
-    const info = document.createElement('div');
-    info.className = 'telegram-file-info';
-    const name = document.createElement('div');
-    name.className = 'telegram-file-name';
-    name.textContent = f.fileName;
-    name.title = f.fileName;
-    const meta = document.createElement('div');
-    meta.className = 'telegram-file-meta';
-    meta.textContent = `${formatBytes(f.size)} • ${new Date(f.date).toLocaleDateString('pt-BR')}`;
-    info.append(name, meta);
-    const acts = document.createElement('div');
-    acts.className = 'tg-row-acts';
-    const dl = tgActBtn('download', 'Baixar', async (e) => {
-      const b = e.currentTarget; b.disabled = true;
-      const r = await api.mtDownload(f.id, f.fileName);
-      if (r && r.success) alert(`Salvo em: ${r.path}`);
-      else if (!(r && r.canceled)) alert(r && r.message || 'Falha');
-      b.disabled = false;
-    }, 'telegram-file-dl');
-    acts.appendChild(dl);
-    row.append(icon, info, acts);
-    list.appendChild(row);
+
+
+function mt2Filtered(q) {
+
+  return mt2.files.filter(f => {
+
+    if (mt2.folder && String(f.folder || '') !== String(mt2.folder)) return false;
+
+    if (!q) return true;
+
+    return (f.fileName || '').toLowerCase().includes(q) || (f.folder || '').toLowerCase().includes(q);
+
   });
+
 }
+
+
+
+function renderMt2FileRows(q) {
+
+  const grid = document.getElementById('mt2-files');
+
+  const selbar = document.getElementById('mt2-selbar');
+
+  if (!grid) return;
+
+  const files = mt2Filtered(q);
+
+  if (selbar) {
+
+    selbar.classList.toggle('hidden', !mt2.sel.size);
+
+    const sc = document.getElementById('mt2-selcount');
+
+    if (sc) sc.textContent = `${mt2.sel.size} selecionado(s)`;
+
+  }
+
+  grid.innerHTML = '';
+
+  if (!files.length) {
+
+    grid.innerHTML = `<div class="mt2-empty"><div class="mt2-empty-ico">☁️</div><p>${q || mt2.folder ? 'Nada encontrado aqui.' : 'Chat vazio — envie arquivos com o botão acima.'}</p></div>`;
+
+    return;
+
+  }
+
+  files.forEach(f => {
+
+    const fi = telegramFileIconSvg(f.fileName);
+
+    const card = document.createElement('div');
+
+    card.className = 'mt2-fcard' + (mt2.sel.has(f.id) ? ' sel' : '');
+
+    card.innerHTML = `
+
+      <div class="mt2-fcard-top">
+
+        <span class="mt2-fcard-ico tg-file-badge tg-ico-${fi.cls || 'doc'}">${tgLucide(fi.icon, 'tg-lucide-btn')}</span>
+
+        <input type="checkbox" class="mt2-fcard-check" ${mt2.sel.has(f.id) ? 'checked' : ''} title="Selecionar" />
+
+      </div>
+
+      <div class="mt2-fcard-name" title=""></div>
+
+      <div class="mt2-fcard-meta"></div>
+
+      <div class="mt2-fcard-acts">
+
+        <button class="mt2-fact" data-act="dl" title="Baixar">${tgLucide('download', 'tg-lucide-btn')}</button>
+
+        <button class="mt2-fact" data-act="mv" title="Mover de pasta">${tgLucide('folder-input', 'tg-lucide-btn')}</button>
+
+        <button class="mt2-fact mt2-fact-del" data-act="del" title="Excluir">${tgLucide('trash-2', 'tg-lucide-btn')}</button>
+
+      </div>`;
+
+    card.querySelector('.mt2-fcard-name').textContent = f.fileName;
+
+    card.querySelector('.mt2-fcard-meta').textContent = `${formatBytes(f.size)} • ${new Date(f.date).toLocaleDateString('pt-BR')}${f.folder ? ' • 📁' + f.folder : ''}`;
+
+    const check = card.querySelector('.mt2-fcard-check');
+
+    check.onclick = (e) => { e.stopPropagation(); mt2.sel.has(f.id) ? mt2.sel.delete(f.id) : mt2.sel.add(f.id); check.checked = mt2.sel.has(f.id); card.classList.toggle('sel', mt2.sel.has(f.id)); renderMt2SelBar(); };
+
+    card.onclick = (e) => {
+
+      if (e.target.closest('.mt2-fcard-acts, .mt2-fcard-check')) return;
+
+      mt2.sel.has(f.id) ? mt2.sel.delete(f.id) : mt2.sel.add(f.id);
+
+      check.checked = mt2.sel.has(f.id);
+
+      card.classList.toggle('sel', mt2.sel.has(f.id));
+
+      renderMt2SelBar();
+
+    };
+
+    card.querySelector('[data-act="dl"]').onclick = async (e) => {
+
+      e.stopPropagation();
+
+      const b = e.currentTarget; b.disabled = true;
+
+      const r = await api.mtDownload(f.id, f.fileName);
+
+      if (r && r.success) alert(`Salvo em: ${r.path}`);
+
+      else if (!(r && r.canceled)) alert(r && r.message || 'Falha');
+
+      b.disabled = false;
+
+    };
+
+    card.querySelector('[data-act="mv"]').onclick = (e) => { e.stopPropagation(); showMt2FolderPicker([f.id]); };
+
+    card.querySelector('[data-act="del"]').onclick = async (e) => {
+
+      e.stopPropagation();
+
+      if (!confirm(`Excluir "${f.fileName}" do Telegram?`)) return;
+
+      const b = e.currentTarget; b.disabled = true;
+
+      const r = await api.mtDelete([f.id]);
+
+      if (r && r.success) { mt2.sel.delete(f.id); loadMt2Index(true); } else alert(r && r.message || 'Falha');
+
+      b.disabled = false;
+
+    };
+
+    grid.appendChild(card);
+
+  });
+
+}
+
+
+
+function renderMt2SelBar() {
+
+  const selbar = document.getElementById('mt2-selbar');
+
+  const sc = document.getElementById('mt2-selcount');
+
+  if (!selbar || !sc) return;
+
+  selbar.classList.toggle('hidden', !mt2.sel.size);
+
+  sc.textContent = `${mt2.sel.size} selecionado(s)`;
+
+}
+
+
+
+async function mt2DeleteSelected() {
+
+  const ids = [...mt2.sel];
+
+  if (!ids.length) return;
+
+  if (!confirm(`Excluir ${ids.length} arquivo(s) do Telegram?`)) return;
+
+  const r = await api.mtDelete(ids);
+
+  if (r && r.success) { mt2.sel.clear(); loadMt2Index(true); } else alert(r && r.message || 'Falha');
+
+}
+
+
+
+function showMt2FolderPicker(ids) {
+
+  const ov = document.createElement('div');
+
+  ov.className = 'tg-style-overlay';
+
+  const box = document.createElement('div');
+
+  box.className = 'tg-style-box tg-move-box';
+
+  box.innerHTML = `<div class="tg-style-title">${tgLucide('folder-input', 'tg-lucide-btn')} Mover ${ids.length} arquivo(s) para:</div><div class="mt2-move-list"></div>`;
+
+  const list = box.querySelector('.mt2-move-list');
+
+  const folders = ['', ...(mt2.folders || []).filter(Boolean)];
+
+  folders.forEach(fp => {
+
+    const b = document.createElement('button');
+
+    b.className = 'tg-send-dest mt2-move-dest';
+
+    b.innerHTML = `${tgLucide(fp ? 'folder' : 'home', 'tg-lucide-btn')} <span>${fp ? esc(fp) : 'Sem pasta (raiz)'}</span>`;
+
+    b.onclick = async () => {
+
+      b.disabled = true;
+
+      for (const id of ids) await api.mtSetFolder(id, fp);
+
+      ov.remove();
+
+      mt2.sel.clear();
+
+      loadMt2Folders();
+
+      renderMt2FileRows(document.getElementById('mt2-q')?.value.trim().toLowerCase() || '');
+
+    };
+
+    list.appendChild(b);
+
+  });
+
+  const nw = document.createElement('button');
+
+  nw.className = 'tg-send-dest mt2-move-dest';
+
+  nw.innerHTML = `${tgLucide('plus', 'tg-lucide-btn')} <span><i>Nova pasta…</i></span>`;
+
+  nw.onclick = async () => {
+
+    const name = prompt('Nome da nova pasta:');
+
+    if (!name || !name.trim()) return;
+
+    await api.mtEnsureFolder(name.trim());
+
+    for (const id of ids) await api.mtSetFolder(id, name.trim());
+
+    ov.remove(); mt2.sel.clear();
+
+    loadMt2Folders();
+
+    renderMt2FileRows(document.getElementById('mt2-q')?.value.trim().toLowerCase() || '');
+
+  };
+
+  list.appendChild(nw);
+
+  ov.appendChild(box);
+
+  ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
+
+  document.body.appendChild(ov);
+
+}
+
+
+
+async function mt2UploadFiles() {
+
+  const btn = document.getElementById('mt2-upload');
+
+  const bar = document.getElementById('mt2-upload-bar');
+
+  const picked = await api.mtPickFiles();
+
+  if (!picked || !picked.success || !picked.filePaths || !picked.filePaths.length) return;
+
+  if (btn) btn.disabled = true;
+
+  if (bar) bar.classList.remove('hidden');
+
+  const r = await api.mtUpload(picked.filePaths, '');
+
+  if (btn) btn.disabled = false;
+
+  if (bar) {
+
+    const fill = bar.querySelector('.mt2-upload-fill');
+
+    const txt = bar.querySelector('.mt2-upload-txt');
+
+    if (fill) fill.style.width = '100%';
+
+    if (txt) txt.textContent = r && r.success ? '✅ Enviado!' : '❌ ' + (r && r.message || 'Falha');
+
+    setTimeout(() => bar.classList.add('hidden'), 1800);
+
+  }
+
+  if (r && r.success) loadMt2Index(true);
+
+  else if (r && r.message) alert('❌ ' + r.message);
+
+}
+
+
+
+async function loadMt2SyncInfo() {
+  const el = document.getElementById('mt2-sync-info');
+  if (!el) return;
+  const st = await api.mtSyncStatus();
+  el.textContent = st && st.dir ? `📁 Pasta sincronizada: ${st.dir}` : '';
+  el.title = st && st.dir ? st.dir : '';
+}
+
+async function mt2SyncToggle() {
+  let st = await api.mtSyncStatus();
+  if (!st || !st.dir) {
+    const pick = await api.mtPickDir();
+    if (!pick || !pick.success) return;
+    await api.mtSetSyncDir(pick.dir);
+    st = { dir: pick.dir };
+  }
+  const bar = document.getElementById('mt2-upload-bar');
+  const fill = bar && bar.querySelector('.mt2-upload-fill');
+  const txt = bar && bar.querySelector('.mt2-upload-txt');
+  if (bar) { bar.classList.remove('hidden'); if (fill) fill.style.width = '0%'; if (txt) txt.textContent = '🔄 Sincronizando…'; }
+  const r = await api.mtSyncNow();
+  if (bar) {
+    if (fill) fill.style.width = '100%';
+    if (txt) txt.textContent = r && r.success
+      ? `✅ Sync concluído — ${r.downloaded} baixado(s), ${r.uploaded} enviado(s)${r.errors && r.errors.length ? `, ${r.errors.length} erro(s)` : ''}`
+      : '❌ ' + (r && r.message || 'Falha');
+    setTimeout(() => bar.classList.add('hidden'), 4000);
+  }
+  if (r && r.success) loadMt2Index(true);
+}
+
+// Progresso de sincronização (main → renderer)
+api.on && api.on('mtproto-sync-progress', (p) => {
+  const bar = document.getElementById('mt2-upload-bar');
+  if (!bar || !p) return;
+  bar.classList.remove('hidden');
+  const fill = bar.querySelector('.mt2-upload-fill');
+  const txt = bar.querySelector('.mt2-upload-txt');
+  if (fill) fill.style.width = Math.min(100, p.pct || 0) + '%';
+  if (txt) txt.textContent = p.type === 'done' ? '✅ Concluído' : `${p.type === 'scan' ? '🔍' : '⬆'} ${p.name || ''} — ${p.pct || 0}%`;
+});
+
+// Progresso de upload (main → renderer)
+
+api.on && api.on('mtproto-upload-progress', (p) => {
+
+  const bar = document.getElementById('mt2-upload-bar');
+
+  if (!bar) return;
+
+  bar.classList.remove('hidden');
+
+  const fill = bar.querySelector('.mt2-upload-fill');
+
+  const txt = bar.querySelector('.mt2-upload-txt');
+
+  if (fill && p.total) fill.style.width = Math.min(100, p.pct || 0) + '%';
+
+  if (txt) txt.textContent = p.done2 ? `✅ ${p.file}` : `⬆ ${p.file} — ${p.pct || 0}%`;
+
+});
+
+
 
 // ── Alternância Bot ⇄ Conta ───────────────────────────────────────────────────
 function mt2SetMode(mode) {

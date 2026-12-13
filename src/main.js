@@ -145,6 +145,65 @@ ipcMain.handle('mtproto-download', async (_e, { id, fileName } = {}) => {
     return await mtproto.downloadFile(id, filePath);
   } catch (e) { return { success: false, message: e.message }; }
 });
+ipcMain.handle('mtproto-upload', async (_e, { filePaths, caption } = {}) => {
+  try {
+    const paths = (Array.isArray(filePaths) ? filePaths : [filePaths]).filter(Boolean);
+    if (!paths.length) return { success: false, message: 'Nenhum arquivo' };
+    const results = [];
+    for (const fp of paths) {
+      const r = await mtproto.uploadFile(fp, {
+        caption,
+        onProgress: (done, total) => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('mtproto-upload-progress', {
+              file: path.basename(fp), done, total, pct: total ? Math.round(done / total * 100) : 0
+            });
+          }
+        }
+      });
+      results.push({ file: path.basename(fp), ...r });
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('mtproto-upload-progress', { file: path.basename(fp), done: 1, total: 1, pct: 100, done2: true });
+    }
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('telegram-files-changed');
+    return { success: results.every(r => r.success), results };
+  } catch (e) { return { success: false, message: e.message }; }
+});
+ipcMain.handle('mtproto-delete', async (_e, { ids } = {}) => {
+  try { return await mtproto.deleteFiles(ids); }
+  catch (e) { return { success: false, message: e.message }; }
+});
+ipcMain.handle('mtproto-set-folder', (_e, { id, folder } = {}) => mtproto.setEntryFolder(id, folder));
+ipcMain.handle('mtproto-list-folders', () => ({ success: true, folders: mtproto.listFolders() }));
+ipcMain.handle('mtproto-ensure-folder', (_e, { name } = {}) => mtproto.ensureFolder(name));
+ipcMain.handle('mtproto-pick-files', async () => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+    title: 'Enviar arquivos para a Nuvem 2',
+    properties: ['openFile', 'multiSelections']
+  });
+  return canceled ? { success: false, canceled: true } : { success: true, filePaths };
+});
+ipcMain.handle('mtproto-pick-dir', async () => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+    title: 'Escolher pasta de sincronização da Nuvem 2',
+    properties: ['openDirectory', 'createDirectory']
+  });
+  return canceled || !filePaths.length ? { success: false, canceled: true } : { success: true, dir: filePaths[0] };
+});
+ipcMain.handle('mtproto-sync-status', () => ({ success: true, dir: mtproto.syncDirPath() }));
+ipcMain.handle('mtproto-set-sync-dir', (_e, { dir } = {}) => mtproto.setSyncDirPath(dir));
+ipcMain.handle('mtproto-sync-now', async () => {
+  const dir = mtproto.syncDirPath();
+  if (!dir) return { success: false, message: 'Escolha a pasta de sincronização primeiro' };
+  try {
+    return await mtproto.syncFolder(dir, {
+      onProgress: (p) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('mtproto-sync-progress', p);
+        }
+      }
+    });
+  } catch (e) { return { success: false, message: e.message }; }
+});
 
 // ─── Discord Rich Presence ───────────────────────────────────────────────────
 let discordRpc = null;

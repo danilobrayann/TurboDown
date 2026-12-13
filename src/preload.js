@@ -152,6 +152,16 @@ window.api = {
   mtSetCloud: (chat) => ipcRenderer.invoke('mtproto-set-cloud', { chat }),
   mtGetIndex: (force) => ipcRenderer.invoke('mtproto-get-index', { force }),
   mtDownload: (id, fileName) => ipcRenderer.invoke('mtproto-download', { id, fileName }),
+  mtUpload: (filePaths, caption) => ipcRenderer.invoke('mtproto-upload', { filePaths, caption }),
+  mtPickFiles: () => ipcRenderer.invoke('mtproto-pick-files'),
+  mtDelete: (ids) => ipcRenderer.invoke('mtproto-delete', { ids }),
+  mtSetFolder: (id, folder) => ipcRenderer.invoke('mtproto-set-folder', { id, folder }),
+  mtListFolders: () => ipcRenderer.invoke('mtproto-list-folders'),
+  mtEnsureFolder: (name) => ipcRenderer.invoke('mtproto-ensure-folder', { name }),
+  mtPickDir: () => ipcRenderer.invoke('mtproto-pick-dir'),
+  mtSyncStatus: () => ipcRenderer.invoke('mtproto-sync-status'),
+  mtSetSyncDir: (dir) => ipcRenderer.invoke('mtproto-set-sync-dir', { dir }),
+  mtSyncNow: () => ipcRenderer.invoke('mtproto-sync-now'),
   mtAnswer: (value) => ipcRenderer.invoke('mtproto-answer', { value }),
   mtCancelAsk: () => ipcRenderer.invoke('mtproto-cancel-ask'),
   setUiMode: (mode) => ipcRenderer.invoke('set-ui-mode', mode),
@@ -170,7 +180,9 @@ window.api = {
       'telegram-upload-event',
       'telegram-files-changed',
       'telegram-download-progress',
-      'mtproto-ask'
+      'mtproto-ask',
+      'mtproto-upload-progress',
+      'mtproto-sync-progress'
     ];
     if (allowedChannels.includes(channel)) {
       ipcRenderer.on(channel, (event, ...args) => callback(...args));

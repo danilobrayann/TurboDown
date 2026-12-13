@@ -19,6 +19,8 @@ const SESSION_KEY = 'mtproto.session';
 const CREDS_KEYS = { apiId: 'mtproto.apiId', apiHash: 'mtproto.apiHash' };
 const CLOUD_KEY = 'mtproto.cloudChat';
 const INDEX_KEY = 'mtproto.index';
+const META_KEY = 'mtproto.entryMeta'; // id → { folder } — metadados que o Telegram não tem
+const FOLDERS_KEY = 'mtproto.folderNames'; // pastas criadas (mesmo vazias)
 
 // Credenciais públicas do app (my.telegram.org) — usuário pode sobrescrever
 // com as próprias via tela de login ("trocar credenciais").
@@ -216,9 +218,24 @@ async function getIndex(force = false) {
     if (e) files.push(e);
   }
   indexCache = files.sort((a, b) => b.date - a.date);
+  applyMeta(indexCache);
   storeRef.set(INDEX_KEY, indexCache);
   return { success: true, files: indexCache, total: indexCache.length };
 }
+
+// Mescla metadados locais (pastas virtuais) nas entradas do índice
+function entryMeta() {
+  return storeRef.get(META_KEY, {}) || {};
+}
+function applyMeta(files) {
+  const meta = entryMeta();
+  for (const f of files) {
+    const m = meta[f.id];
+    if (m && m.folder !== undefined) f.folder = m.folder;
+  }
+  return files;
+}
+function saveMeta(meta) { storeRef.set(META_KEY, meta); }
 
 async function downloadFile(id, destPath) {
   if (!cloudChat) return { success: false, message: 'Nenhum chat nuvem escolhido' };
@@ -237,6 +254,141 @@ async function downloadFile(id, destPath) {
   return { success: true, path: destPath };
 }
 
+// ── Upload ───────────────────────────────────────────────────────────────────
+async function uploadFile(filePath, { caption = '', onProgress } = {}) {
+  if (!cloudChat) return { success: false, message: 'Nenhum chat nuvem escolhido' };
+  if (!filePath || !fs.existsSync(filePath)) return { success: false, message: 'Arquivo não encontrado' };
+  const c = await ensureConnected();
+  const entity = await cloudEntity(c);
+  const fileName = path.basename(filePath);
+  const sent = await c.sendFile(entity, {
+    file: filePath,
+    caption: String(caption || '').slice(0, 1024) || undefined,
+    progressCallback: onProgress
+      ? (done, total) => { try { onProgress(done, total); } catch (_) {} }
+      : undefined
+  });
+  // Indexa a mensagem enviada na hora (sem esperar re-scan)
+  const entry = msgToEntry(sent, cloudChat.title);
+  if (entry) {
+    entry.folder = '';
+    if (!indexCache) indexCache = [];
+    indexCache.unshift(entry);
+    indexCache = indexCache.slice(0, 2000);
+    storeRef.set(INDEX_KEY, indexCache);
+  }
+  return { success: true, entry };
+}
+
+// ── Exclusão ─────────────────────────────────────────────────────────────────
+async function deleteFiles(ids) {
+  if (!cloudChat) return { success: false, message: 'Nenhum chat nuvem escolhido' };
+  const c = await ensureConnected();
+  const entity = await cloudEntity(c);
+  const nums = (ids || []).map(id => parseInt(String(id).replace(/^mt-/, ''), 10)).filter(n => !isNaN(n));
+  if (!nums.length) return { success: false, message: 'Nada pra excluir' };
+  await c.deleteMessages(entity, nums);
+  const gone = new Set((ids || []).map(String));
+  if (indexCache) indexCache = indexCache.filter(f => !gone.has(String(f.id)));
+  const meta = entryMeta();
+  for (const id of gone) delete meta[id];
+  saveMeta(meta);
+  storeRef.set(INDEX_KEY, indexCache);
+  return { success: true, deleted: nums.length };
+}
+
+// ── Pastas virtuais (metadado local — Telegram não tem pastas) ────────────────
+function setEntryFolder(id, folder) {
+  const meta = entryMeta();
+  const key = String(id);
+  if (folder) meta[key] = { ...(meta[key] || {}), folder: String(folder) };
+  else if (meta[key]) { delete meta[key].folder; if (!Object.keys(meta[key]).length) delete meta[key]; }
+  saveMeta(meta);
+  if (indexCache) {
+    const f = indexCache.find(x => String(x.id) === key);
+    if (f) f.folder = folder ? String(folder) : '';
+    storeRef.set(INDEX_KEY, indexCache);
+  }
+  return { success: true };
+}
+
+function ensureFolder(name) {
+  const n = String(name || '').trim().replace(/^\/+|\/+$/g, '');
+  if (!n) return { success: false, message: 'Nome vazio' };
+  const list = storeRef.get(FOLDERS_KEY, []);
+  if (!list.includes(n)) { list.push(n); storeRef.set(FOLDERS_KEY, list); }
+  return { success: true, folder: n };
+}
+
+function listFolders() {
+  const set = new Set(['', ...(storeRef.get(FOLDERS_KEY, []) || [])]);
+  const all = indexCache || storeRef.get(INDEX_KEY, []) || [];
+  for (const f of all) if (f.folder) set.add(f.folder);
+  return [...set].sort();
+}
+
+// ── Pasta sincronizada ───────────────────────────────────────────────────────
+// Espelha o chat nuvem numa pasta local: baixa o que falta e sobe o que é novo.
+function* walkLocal(dir, base = dir) {
+  let entries = [];
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return; }
+  for (const e of entries) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) yield* walkLocal(full, base);
+    else if (e.isFile()) yield { full, rel: path.relative(base, full).replace(/\\/g, '/') };
+  }
+}
+
+async function syncFolder(syncDir, { onProgress } = {}) {
+  if (!cloudChat) return { success: false, message: 'Nenhum chat nuvem escolhido' };
+  if (!syncDir || !fs.existsSync(syncDir)) return { success: false, message: 'Pasta de sincronização inválida' };
+  const idx = await getIndex(false);
+  if (!idx.success) return idx;
+  const files = idx.files || [];
+  const prog = (type, name, pct) => { try { onProgress && onProgress({ type, name, pct }); } catch (_) {} };
+
+  let downloaded = 0, uploaded = 0;
+  const errors = [];
+
+  // 1) Baixa o que falta (preserva a estrutura de pastas virtuais)
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    const rel = path.join(...String(f.folder || '').split('/').filter(Boolean), f.fileName);
+    const dest = path.join(syncDir, rel);
+    prog('scan', f.fileName, Math.round((i / Math.max(files.length, 1)) * 50));
+    try {
+      if (fs.existsSync(dest) && fs.statSync(dest).size === (f.size || 0)) continue;
+      await downloadFile(f.id, dest);
+      downloaded++;
+    } catch (e) { errors.push(`${f.fileName}: ${e.message}`); }
+  }
+
+  // 2) Sobe arquivos locais que ainda não estão na nuvem
+  const known = new Set(files.map(f => `${String(f.folder || '')}|${f.fileName}|${f.size || 0}`));
+  const locals = [...walkLocal(syncDir)];
+  for (let i = 0; i < locals.length; i++) {
+    const { full, rel } = locals[i];
+    prog('scan', rel, 50 + Math.round((i / Math.max(locals.length, 1)) * 50));
+    const parts = rel.split('/');
+    const name = parts.pop();
+    const folder = parts.join('/');
+    const size = fs.statSync(full).size;
+    if (known.has(`${folder}|${name}|${size}`)) continue;
+    try {
+      const r = await uploadFile(full, { caption: '' });
+      if (r.success && r.entry) setEntryFolder(r.entry.id, folder);
+      uploaded++;
+      known.add(`${folder}|${name}|${size}`);
+    } catch (e) { errors.push(`${name}: ${e.message}`); }
+  }
+
+  prog('done', '', 100);
+  return { success: true, downloaded, uploaded, errors: errors.slice(0, 10) };
+}
+
+function syncDirPath() { return storeRef.get('mtproto.syncDir', ''); }
+function setSyncDirPath(dir) { storeRef.set('mtproto.syncDir', String(dir || '')); return { success: true, dir }; }
+
 module.exports = {
   init,
   creds,
@@ -247,5 +399,13 @@ module.exports = {
   setCloudChat,
   getIndex,
   downloadFile,
+  uploadFile,
+  deleteFiles,
+  setEntryFolder,
+  ensureFolder,
+  listFolders,
+  syncFolder,
+  syncDirPath,
+  setSyncDirPath,
   get client() { return client; }
 };

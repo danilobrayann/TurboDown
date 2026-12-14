@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from 'react'
+import { useEffect, useRef, useState, type ComponentType } from 'react'
 import {
   LayoutDashboard,
   MonitorPlay,
@@ -29,6 +29,8 @@ import { LiquifyDefs } from '@/components/fx/liquify'
 import { Nuvem } from '@/components/Nuvem'
 import { Google } from '@/components/Google'
 import { useTheme } from '@/hooks/useTheme'
+import { useNowPlaying } from '@/hooks/useDashboard'
+import { dominantColor } from '@/lib/dominantColor'
 
 const api = (window as any).api
 
@@ -81,6 +83,19 @@ export default function App() {
   // 'home' monta no boot: o player flutuante controla o webview do YouTube
   const [visited, setVisited] = useState<Set<string>>(() => new Set(['dashboard', 'home']))
   useTheme() // carrega e aplica o tema salvo (accent, vidro, fundo, imagem)
+
+  // Sidebar assume a cor dominante da capa enquanto a música toca
+  const track = useNowPlaying()
+  const coverOn = !!(track?.cover && track.playing !== false && (track.title || track.artist))
+  const artUrl = coverOn ? (track.coverHQ || track.cover || '') : ''
+  const [navTint, setNavTint] = useState<{ r: number; g: number; b: number } | null>(null)
+  const tintFor = useRef('')
+  useEffect(() => {
+    if (!artUrl) { tintFor.current = ''; setNavTint(null); return }
+    if (tintFor.current === artUrl) return
+    tintFor.current = artUrl
+    dominantColor(artUrl).then(setNavTint)
+  }, [artUrl])
 
   useEffect(() => {
     setVisited((v) => (v.has(active) ? v : new Set(v).add(active)))
@@ -137,7 +152,13 @@ export default function App() {
       <div className="flex min-h-0 flex-1 gap-3 p-3">
         {/* ═══ Sidebar glass (recolhível) ═══ */}
         {sidebarOpen && (
-        <aside className="glass flex w-56 shrink-0 flex-col gap-1 overflow-y-auto rounded-2xl p-3">
+        <aside
+          className="glass flex w-56 shrink-0 flex-col gap-1 overflow-y-auto rounded-2xl p-3"
+          style={navTint ? {
+            background: `linear-gradient(180deg, rgba(${navTint.r},${navTint.g},${navTint.b},.30), rgba(${navTint.r},${navTint.g},${navTint.b},.13) 45%, rgba(10,10,22,.5))`,
+            borderRightColor: `rgba(${navTint.r},${navTint.g},${navTint.b},.4)`,
+          } : undefined}
+        >
           <nav className="flex flex-1 flex-col gap-1">
             {NAV.map(({ id, label, icon: Icon }) => (
               <button

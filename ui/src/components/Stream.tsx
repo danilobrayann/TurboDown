@@ -243,6 +243,8 @@ export function Stream() {
                       <option value="default-audio">🎵 Áudio (padrão — {prefs.audioFormat})</option>
                     </optgroup>
                     <optgroup label="Vídeo">
+                      <option value="2160p">🎬 MP4 4K (2160p)</option>
+                      <option value="1440p">🎬 MP4 1440p</option>
                       <option value="1080p">🎬 MP4 1080p</option>
                       <option value="720p">🎬 MP4 720p</option>
                       <option value="480p">🎬 MP4 480p</option>

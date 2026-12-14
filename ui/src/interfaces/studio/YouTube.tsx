@@ -271,7 +271,7 @@ export function StudioYouTube() {
                 <MenuItem value="default-video">Vídeo (padrão — {prefs.videoFormat})</MenuItem>
                 <MenuItem value="default-audio">Áudio (padrão — {prefs.audioFormat})</MenuItem>
                 <MenuItem disabled sx={{ opacity: .6 }}>Vídeo</MenuItem>
-                {['1080p', '720p', '480p', '360p'].map((f) => <MenuItem key={f} value={f}>MP4 {f}</MenuItem>)}
+                {['2160p', '1440p', '1080p', '720p', '480p', '360p'].map((f) => <MenuItem key={f} value={f}>MP4 {f}</MenuItem>)}
                 <MenuItem disabled sx={{ opacity: .6 }}>Áudio</MenuItem>
                 {['mp3', 'm4a', 'opus'].map((f) => <MenuItem key={f} value={f}>{f.toUpperCase()}</MenuItem>)}
               </Select>

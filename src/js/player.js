@@ -4,6 +4,16 @@
 
 // ===== Meta da música: capa + cor dominante pro dashboard =====
 let lastDashColor = '';
+let navTinted = false;
+function clearNavTint() {
+  if (!navTinted) return;
+  navTinted = false;
+  const sidebar = document.getElementById('sidebar');
+  if (sidebar) {
+    sidebar.style.background = '';
+    sidebar.style.borderRightColor = '';
+  }
+}
 function applyDominantColor(imgUrl) {
   if (!imgUrl || imgUrl === lastDashColor) return;
   lastDashColor = imgUrl;
@@ -30,6 +40,13 @@ function applyDominantColor(imgUrl) {
       const hero = document.querySelector('.dash-hero');
       if (hero) hero.style.background = `linear-gradient(135deg, rgba(${sr},${sg},${sb},.28), rgba(${sb},${sr},${sg},.18), rgba(${sg},${sb},${sr},.14))`;
       document.documentElement.style.setProperty('--dash-glow', `rgba(${sr},${sg},${sb},.35)`);
+      // Sidebar assume a cor da capa enquanto a música toca
+      const sidebar = document.getElementById('sidebar');
+      if (sidebar && fpPlayingNow !== false) {
+        navTinted = true;
+        sidebar.style.background = `linear-gradient(180deg, rgba(${sr},${sg},${sb},.30), rgba(${sr},${sg},${sb},.13) 45%, rgba(10,10,22,.5))`;
+        sidebar.style.borderRightColor = `rgba(${sr},${sg},${sb},.4)`;
+      }
     } catch (e) { /* imagem sem CORS — mantém cor padrão */ }
   };
   img.src = imgUrl;
@@ -411,6 +428,8 @@ setInterval(async () => {
   const st = await fpExec(FP_STATE_JS, ytWv);
   fpSrc = st ? 'yt' : null;
   fpPlayingNow = !!(st && !st.paused);
+  // Parou de tocar (pausado ou sem vídeo) → sidebar volta ao normal
+  if (!fpPlayingNow) clearNavTint();
   // Diagnóstico temporário (visível no DevTools)
   if (!window.__fpDbg || Date.now() - window.__fpDbg > 15000) {
     window.__fpDbg = Date.now();

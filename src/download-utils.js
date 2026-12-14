@@ -2,6 +2,8 @@
 
 const AUDIO_FORMATS = Object.freeze(['mp3', 'm4a', 'opus']);
 const HEIGHTS = Object.freeze({
+  '2160p': 2160,
+  '1440p': 1440,
   '1080p': 1080,
   '720p': 720,
   '480p': 480,

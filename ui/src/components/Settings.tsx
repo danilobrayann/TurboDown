@@ -313,6 +313,8 @@ function DownloadsGroup() {
       <div className="grid gap-4 sm:grid-cols-2">
         <Row label="Qualidade padrão de vídeo">
           <select className={selectCls} value={prefs.videoFormat} onChange={(e) => savePrefs({ videoFormat: e.target.value })}>
+            <option value="2160p">MP4 4K (2160p)</option>
+            <option value="1440p">MP4 1440p</option>
             <option value="1080p">MP4 1080p</option>
             <option value="720p">MP4 720p</option>
             <option value="480p">MP4 480p</option>

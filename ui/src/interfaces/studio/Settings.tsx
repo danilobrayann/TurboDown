@@ -237,7 +237,7 @@ function DownloadPrefs() {
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
           <Field label="Qualidade padrão de vídeo">
             <FormControl size="small" fullWidth><Select value={prefs.videoFormat} onChange={(e) => savePrefs({ videoFormat: e.target.value })} sx={inputSx}>
-              <MenuItem value="1080p">MP4 1080p</MenuItem><MenuItem value="720p">MP4 720p</MenuItem><MenuItem value="480p">MP4 480p</MenuItem><MenuItem value="360p">MP4 360p</MenuItem>
+              <MenuItem value="2160p">MP4 4K (2160p)</MenuItem><MenuItem value="1440p">MP4 1440p</MenuItem><MenuItem value="1080p">MP4 1080p</MenuItem><MenuItem value="720p">MP4 720p</MenuItem><MenuItem value="480p">MP4 480p</MenuItem><MenuItem value="360p">MP4 360p</MenuItem>
             </Select></FormControl>
           </Field>
           <Field label="Formato padrão de áudio">

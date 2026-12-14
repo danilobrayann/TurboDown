@@ -803,6 +803,20 @@ function sendTelegramDownloadProgress(payload) {
   }
 }
 
+// Estado de retomada de downloads fatiados: se o app fechar no meio, a
+// próxima tentativa no mesmo destino continua da parte onde parou.
+const TG_DL_STATES_KEY = 'tgDownloadStates';
+function tgDlStates() { return store.get(TG_DL_STATES_KEY, {}) || {}; }
+function tgDlSave(key, nextIndex, total) {
+  const s = tgDlStates();
+  s[key] = { nextIndex, total, date: Date.now() };
+  store.set(TG_DL_STATES_KEY, s);
+}
+function tgDlClear(key) {
+  const s = tgDlStates();
+  if (s[key]) { delete s[key]; store.set(TG_DL_STATES_KEY, s); }
+}
+
 // Baixa uma entrada da nuvem direto pra um caminho de destino (sem diálogo).
 // Usado tanto pelo download unitário quanto pelo download em massa.
 // onProgress(loaded, total) é chamado ~4x/seg durante a gravação.
@@ -822,11 +836,23 @@ async function downloadTelegramEntryTo(entry, bot, destPath, onProgress = null) 
   };
   // Arquivo fatiado: baixa todas as partes e remonta num arquivo só (streaming)
   if (entry.isSplit && Array.isArray(entry.parts) && entry.parts.length > 1) {
-    const ws = fs.createWriteStream(destPath);
-    let written = 0;
+    const parts = entry.parts;
+    const stateKey = `split|${entry.id}|${destPath}`;
+    const prefixSize = (n) => parts.slice(0, n).reduce((s, p) => s + (p.size || 0), 0);
+    // Retomada: só continua se o parcial no disco bater com as partes feitas
+    const saved = tgDlStates()[stateKey];
+    let startIndex = 0, resuming = false;
+    if (saved && saved.nextIndex > 0 && saved.nextIndex < parts.length
+        && fs.existsSync(destPath) && fs.statSync(destPath).size === prefixSize(saved.nextIndex)) {
+      startIndex = saved.nextIndex;
+      resuming = true;
+    }
+    const ws = fs.createWriteStream(destPath, { flags: resuming ? 'a' : 'w' });
+    let written = resuming ? prefixSize(startIndex) : 0;
+    let partsDone = startIndex;
     try {
-      for (let i = 0; i < entry.parts.length; i++) {
-        const pt = entry.parts[i];
+      for (let i = startIndex; i < parts.length; i++) {
+        const pt = parts[i];
         if (!pt.fileId) { ws.destroy(); return { success: false, message: `Parte ${i + 1} sem file_id` }; }
         const info = await bot.getFile(pt.fileId);
         if (!info || !info.file_path) { ws.destroy(); return { success: false, message: `Parte ${i + 1} indisponível` }; }
@@ -838,12 +864,17 @@ async function downloadTelegramEntryTo(entry, bot, destPath, onProgress = null) 
           written += chunk.length;
           report(written, totalBytes);
         }
+        partsDone = i + 1;
+        tgDlSave(stateKey, partsDone, parts.length);
       }
       await new Promise((res, rej) => { ws.end(); ws.on('finish', res); ws.on('error', rej); });
+      tgDlClear(stateKey);
       if (onProgress) onProgress(totalBytes || written, totalBytes);
-      return { success: true, path: destPath, parts: entry.parts.length };
+      return { success: true, path: destPath, parts: parts.length };
     } catch (e) {
-      try { ws.destroy(); fs.unlinkSync(destPath); } catch (e2) {}
+      try { ws.destroy(); } catch (e2) {}
+      // Mantém o parcial quando há partes concluídas — a próxima tentativa retoma
+      if (partsDone === 0) { try { fs.unlinkSync(destPath); } catch (e3) {} }
       return { success: false, message: tgDownloadError(e) };
     }
   }
@@ -861,26 +892,43 @@ async function downloadTelegramEntryTo(entry, bot, destPath, onProgress = null) 
       .filter(x => x.p && x.p.stem === partInfo.stem && x.p.ext === partInfo.ext)
       .sort((a, b) => a.p.num - b.p.num);
     if (siblings.length > 1) {
-      const chunks = [];
       const sibTotal = siblings.reduce((s, x) => s + (x.f.size || 0), 0);
-      let sibWritten = 0;
-      for (const s of siblings) {
-        try {
-          const info = await bot.getFile(s.f.fileId);
-          if (!info || !info.file_path) return { success: false, message: `Parte ${s.p.num} indisponível` };
-          const res = await fetch(bot.fileDownloadUrl(info.file_path));
-          if (!res.ok) return { success: false, message: `Falha ao baixar parte ${s.p.num}` };
-          const buf = Buffer.from(await res.arrayBuffer());
-          chunks.push(buf);
-          sibWritten += buf.length;
-          report(sibWritten, sibTotal || totalBytes);
-        } catch (e) {
-          return { success: false, message: `Erro na parte ${s.p.num}: ${tgDownloadError(e)}` };
-        }
+      const stateKey = `parts|${entry.id}|${destPath}`;
+      const sibPrefix = (n) => siblings.slice(0, n).reduce((s, x) => s + (x.f.size || 0), 0);
+      const saved = tgDlStates()[stateKey];
+      let startIdx = 0, resuming = false;
+      if (saved && saved.nextIndex > 0 && saved.nextIndex < siblings.length
+          && saved.total === siblings.length
+          && fs.existsSync(destPath) && fs.statSync(destPath).size === sibPrefix(saved.nextIndex)) {
+        startIdx = saved.nextIndex;
+        resuming = true;
       }
-      fs.writeFileSync(destPath, Buffer.concat(chunks));
-      if (onProgress) onProgress(sibTotal || sibWritten, sibTotal || totalBytes);
-      return { success: true, path: destPath, parts: siblings.length };
+      const ws = fs.createWriteStream(destPath, { flags: resuming ? 'a' : 'w' });
+      let written = resuming ? sibPrefix(startIdx) : 0;
+      let partsDone = startIdx;
+      try {
+        for (let i = startIdx; i < siblings.length; i++) {
+          const s = siblings[i];
+          const info = await bot.getFile(s.f.fileId);
+          if (!info || !info.file_path) { ws.destroy(); return { success: false, message: `Parte ${s.p.num} indisponível` }; }
+          const res = await fetch(bot.fileDownloadUrl(info.file_path));
+          if (!res.ok || !res.body) { ws.destroy(); return { success: false, message: `Falha ao baixar parte ${s.p.num}` }; }
+          const buf = Buffer.from(await res.arrayBuffer());
+          if (!ws.write(buf)) await new Promise(r => ws.once('drain', r));
+          written += buf.length;
+          partsDone = i + 1;
+          report(written, sibTotal || totalBytes);
+          tgDlSave(stateKey, partsDone, siblings.length);
+        }
+        await new Promise((res2, rej) => { ws.end(); ws.on('finish', res2); ws.on('error', rej); });
+        tgDlClear(stateKey);
+        if (onProgress) onProgress(sibTotal || written, sibTotal || totalBytes);
+        return { success: true, path: destPath, parts: siblings.length };
+      } catch (e) {
+        try { ws.destroy(); } catch (e2) {}
+        if (partsDone === 0) { try { fs.unlinkSync(destPath); } catch (e3) {} }
+        return { success: false, message: `Erro na parte: ${tgDownloadError(e)}` };
+      }
     }
   }
 

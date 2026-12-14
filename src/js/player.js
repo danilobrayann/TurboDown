@@ -5,6 +5,7 @@
 // ===== Meta da música: capa + cor dominante pro dashboard =====
 let lastDashColor = '';
 let navTinted = false;
+let lastTintRgb = null;
 function clearNavTint() {
   if (!navTinted) return;
   navTinted = false;
@@ -34,6 +35,7 @@ function hashTintColor(seed) {
 }
 
 function applyCoverTint(sr, sg, sb) {
+  lastTintRgb = [sr, sg, sb];
   const hero = document.querySelector('.dash-hero');
   if (hero) hero.style.background = `linear-gradient(135deg, rgba(${sr},${sg},${sb},.28), rgba(${sb},${sr},${sg},.18), rgba(${sg},${sb},${sr},.14))`;
   document.documentElement.style.setProperty('--dash-glow', `rgba(${sr},${sg},${sb},.35)`);
@@ -461,8 +463,11 @@ setInterval(async () => {
   const st = await fpExec(FP_STATE_JS, ytWv);
   fpSrc = st ? 'yt' : null;
   fpPlayingNow = !!(st && !st.paused);
-  // Parou de tocar (pausado ou sem vídeo) → sidebar volta ao normal
+  // Parou de tocar (pausado ou sem vídeo) → sidebar volta ao normal;
+  // ao retomar, reaplica a última cor calculada (o dedup por capa
+  // impediria um novo cálculo).
   if (!fpPlayingNow) clearNavTint();
+  else if (!navTinted && lastTintRgb) applyCoverTint(lastTintRgb[0], lastTintRgb[1], lastTintRgb[2]);
   // Diagnóstico temporário (visível no DevTools)
   if (!window.__fpDbg || Date.now() - window.__fpDbg > 15000) {
     window.__fpDbg = Date.now();

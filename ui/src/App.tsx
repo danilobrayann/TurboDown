@@ -30,7 +30,7 @@ import { Nuvem } from '@/components/Nuvem'
 import { Google } from '@/components/Google'
 import { useTheme } from '@/hooks/useTheme'
 import { useNowPlaying } from '@/hooks/useDashboard'
-import { dominantColor } from '@/lib/dominantColor'
+import { dominantColor, hashTintColor } from '@/lib/dominantColor'
 
 const api = (window as any).api
 
@@ -94,7 +94,7 @@ export default function App() {
     if (!artUrl) { tintFor.current = ''; setNavTint(null); return }
     if (tintFor.current === artUrl) return
     tintFor.current = artUrl
-    dominantColor(artUrl).then(setNavTint)
+    dominantColor(artUrl).then((c) => setNavTint(c || hashTintColor(artUrl)))
   }, [artUrl])
 
   useEffect(() => {

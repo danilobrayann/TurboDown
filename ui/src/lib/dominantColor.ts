@@ -34,3 +34,22 @@ export function dominantColor(imgUrl: string): Promise<{ r: number; g: number; b
     img.src = imgUrl
   })
 }
+
+// Cor estável derivada do seed — fallback quando a imagem não pode ser lida
+// via canvas (CORS) ou falha ao carregar.
+export function hashTintColor(seed: string): { r: number; g: number; b: number } {
+  let h = 0
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0
+  const hue = h % 360, s = 0.62, l = 0.55
+  const c = (1 - Math.abs(2 * l - 1)) * s
+  const x = c * (1 - Math.abs(((hue / 60) % 2) - 1))
+  const m = l - c / 2
+  let r = 0, g = 0, b = 0
+  if (hue < 60) { r = c; g = x }
+  else if (hue < 120) { r = x; g = c }
+  else if (hue < 180) { g = c; b = x }
+  else if (hue < 240) { g = x; b = c }
+  else if (hue < 300) { r = x; b = c }
+  else { r = c; b = x }
+  return { r: Math.round((r + m) * 255), g: Math.round((g + m) * 255), b: Math.round((b + m) * 255) }
+}

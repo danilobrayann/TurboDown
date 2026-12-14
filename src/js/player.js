@@ -14,6 +14,38 @@ function clearNavTint() {
     sidebar.style.borderRightColor = '';
   }
 }
+// Cor estável derivada da URL da capa — fallback quando a imagem não pode
+// ser lida via canvas (CORS) ou falha ao carregar.
+function hashTintColor(seed) {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  const hue = h % 360, s = 0.62, l = 0.55;
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const m = l - c / 2;
+  let r = 0, g = 0, b = 0;
+  if (hue < 60) { r = c; g = x; }
+  else if (hue < 120) { r = x; g = c; }
+  else if (hue < 180) { g = c; b = x; }
+  else if (hue < 240) { g = x; b = c; }
+  else if (hue < 300) { r = x; b = c; }
+  else { r = c; b = x; }
+  return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+}
+
+function applyCoverTint(sr, sg, sb) {
+  const hero = document.querySelector('.dash-hero');
+  if (hero) hero.style.background = `linear-gradient(135deg, rgba(${sr},${sg},${sb},.28), rgba(${sb},${sr},${sg},.18), rgba(${sg},${sb},${sr},.14))`;
+  document.documentElement.style.setProperty('--dash-glow', `rgba(${sr},${sg},${sb},.35)`);
+  // Sidebar assume a cor da capa enquanto a música toca
+  const sidebar = document.getElementById('sidebar');
+  if (sidebar && fpPlayingNow !== false) {
+    navTinted = true;
+    sidebar.style.background = `linear-gradient(180deg, rgba(${sr},${sg},${sb},.30), rgba(${sr},${sg},${sb},.13) 45%, rgba(10,10,22,.5))`;
+    sidebar.style.borderRightColor = `rgba(${sr},${sg},${sb},.4)`;
+  }
+}
+
 function applyDominantColor(imgUrl) {
   if (!imgUrl || imgUrl === lastDashColor) return;
   lastDashColor = imgUrl;
@@ -32,22 +64,23 @@ function applyDominantColor(imgUrl) {
         const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
         if (lum > 30 && lum < 235) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
       }
-      if (!n) return;
+      if (!n) { const [hr, hg, hb] = hashTintColor(imgUrl); applyCoverTint(hr, hg, hb); return; }
       r = Math.round(r / n); g = Math.round(g / n); b = Math.round(b / n);
       // satura um pouco pra ficar vibrante
       const f = 1.35;
-      const sr = Math.min(255, Math.round(r * f)), sg = Math.min(255, Math.round(g * f)), sb = Math.min(255, Math.round(b * f));
-      const hero = document.querySelector('.dash-hero');
-      if (hero) hero.style.background = `linear-gradient(135deg, rgba(${sr},${sg},${sb},.28), rgba(${sb},${sr},${sg},.18), rgba(${sg},${sb},${sr},.14))`;
-      document.documentElement.style.setProperty('--dash-glow', `rgba(${sr},${sg},${sb},.35)`);
-      // Sidebar assume a cor da capa enquanto a música toca
-      const sidebar = document.getElementById('sidebar');
-      if (sidebar && fpPlayingNow !== false) {
-        navTinted = true;
-        sidebar.style.background = `linear-gradient(180deg, rgba(${sr},${sg},${sb},.30), rgba(${sr},${sg},${sb},.13) 45%, rgba(10,10,22,.5))`;
-        sidebar.style.borderRightColor = `rgba(${sr},${sg},${sb},.4)`;
-      }
-    } catch (e) { /* imagem sem CORS — mantém cor padrão */ }
+      applyCoverTint(
+        Math.min(255, Math.round(r * f)),
+        Math.min(255, Math.round(g * f)),
+        Math.min(255, Math.round(b * f))
+      );
+    } catch (e) {
+      const [hr, hg, hb] = hashTintColor(imgUrl);
+      applyCoverTint(hr, hg, hb);
+    }
+  };
+  img.onerror = () => {
+    const [hr, hg, hb] = hashTintColor(imgUrl);
+    applyCoverTint(hr, hg, hb);
   };
   img.src = imgUrl;
 }

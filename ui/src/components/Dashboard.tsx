@@ -20,7 +20,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { motion } from 'motion/react'
 import { useClock, useClockGradient } from '@/hooks/useClock'
 import { useActiveDownloads, useCloudStats, useNowPlaying, useUploadProgress } from '@/hooks/useDashboard'
-import { dominantColor } from '@/lib/dominantColor'
+import { dominantColor, hashTintColor } from '@/lib/dominantColor'
 import { downloadEngine, loadHistory } from '@/lib/downloadEngine'
 import {
   PLAYER_STATE_JS, PLAYER_TOGGLE_JS, PLAYER_PREV_JS, PLAYER_NEXT_JS,
@@ -203,11 +203,10 @@ export function Dashboard({ onNavigate }: Props) {
     if (!coverOn || !bgCover || glowFor.current === bgCover) return
     glowFor.current = bgCover
     dominantColor(bgCover).then((c) => {
-      setGlow(c)
-      if (c) {
-        document.documentElement.style.setProperty(
-          '--dash-glow', `rgba(${c.r},${c.g},${c.b},.35)`)
-      }
+      const col = c || hashTintColor(bgCover)
+      setGlow(col)
+      document.documentElement.style.setProperty(
+        '--dash-glow', `rgba(${col.r},${col.g},${col.b},.35)`)
     })
   }, [coverOn, bgCover])
   useEffect(() => () => {

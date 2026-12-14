@@ -6,7 +6,7 @@ import {
 } from '@mui/icons-material'
 import { useClock, useClockGradient } from '@/hooks/useClock'
 import { useActiveDownloads, useCloudStats, useNowPlaying, useUploadProgress } from '@/hooks/useDashboard'
-import { dominantColor } from '@/lib/dominantColor'
+import { dominantColor, hashTintColor } from '@/lib/dominantColor'
 import type { NowPlaying } from '@/lib/api'
 
 const SHORTCUTS = [
@@ -80,8 +80,9 @@ export function StudioDashboard({ onNavigate }: { onNavigate: (t: string) => voi
     if (!coverOn || !bgCover || glowFor.current === bgCover) return
     glowFor.current = bgCover
     dominantColor(bgCover).then((c) => {
-      setGlow(c)
-      if (c) document.documentElement.style.setProperty('--dash-glow', `rgba(${c.r},${c.g},${c.b},.35)`)
+      const col = c || hashTintColor(bgCover)
+      setGlow(col)
+      document.documentElement.style.setProperty('--dash-glow', `rgba(${col.r},${col.g},${col.b},.35)`)
     })
   }, [coverOn, bgCover])
   useEffect(() => () => {

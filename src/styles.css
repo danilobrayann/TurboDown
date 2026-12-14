@@ -5062,6 +5062,38 @@ body.transparent-mode .nav {
 
 /* Animação "Copiado!" no botão de copiar link */
 .tg-act-btn { position: relative; }
+
+/* Micro-animações nos botões de ação (copiar, enviar, download, mover...) */
+.btn-primary:active,
+.btn-secondary:active,
+.btn-ghost:active {
+  transform: translateY(0) scale(.95);
+  transition-duration: .08s;
+}
+.tg-act-btn .tg-lucide {
+  transition: transform .25s cubic-bezier(.34, 1.56, .64, 1);
+}
+.tg-act-btn:hover {
+  transform: translateY(-1px);
+}
+.tg-act-btn:hover .tg-lucide {
+  transform: scale(1.18) rotate(-6deg);
+}
+.tg-act-btn:active {
+  transform: translateY(0) scale(.93);
+  transition-duration: .08s;
+}
+.tg-act-btn:active .tg-lucide {
+  transform: scale(.9);
+}
+.tg-act-btn.tg-copied .tg-lucide {
+  animation: tg-icon-pop .4s cubic-bezier(.34, 1.56, .64, 1);
+}
+@keyframes tg-icon-pop {
+  0% { transform: scale(.5) rotate(-20deg); }
+  60% { transform: scale(1.35) rotate(8deg); }
+  100% { transform: scale(1) rotate(0); }
+}
 .tg-act-btn.tg-copied {
   color: #4ade80 !important;
   border-color: rgba(74, 222, 128, .5) !important;

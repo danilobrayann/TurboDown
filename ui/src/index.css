@@ -326,6 +326,18 @@ header button {
 .tg-btn-secondary:disabled { opacity: .5; cursor: default; }
 .tg-btn-ghost { background: transparent; color: var(--muted-foreground); }
 .tg-btn-ghost:hover { background: color-mix(in oklch, var(--foreground) 8%, transparent); color: var(--foreground); }
+/* Micro-animações nos botões de ação */
+.tg-btn-primary:hover, .tg-btn-secondary:hover, .tg-btn-ghost:hover { transform: translateY(-1px); }
+.tg-btn-primary:active, .tg-btn-secondary:active, .tg-btn-ghost:active {
+  transform: translateY(0) scale(.94);
+  transition-duration: .08s;
+}
+.tg-btn-primary svg, .tg-btn-secondary svg, .tg-btn-ghost svg {
+  transition: transform .25s cubic-bezier(.34, 1.56, .64, 1);
+}
+.tg-btn-primary:hover svg, .tg-btn-secondary:hover svg, .tg-btn-ghost:hover svg {
+  transform: scale(1.18);
+}
 .tg-xs { padding: 4px 8px; font-size: 11px; border-radius: 8px; }
 .tg-danger { color: #f87171; }
 .tg-danger:hover { background: color-mix(in oklch, #ef4444 15%, transparent); }

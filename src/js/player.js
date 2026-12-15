@@ -14,6 +14,11 @@ function clearNavTint() {
     sidebar.style.background = '';
     sidebar.style.borderRightColor = '';
   }
+  const titlebar = document.getElementById('titlebar');
+  if (titlebar) {
+    titlebar.style.background = '';
+    titlebar.style.borderBottomColor = '';
+  }
 }
 // Cor estável derivada da URL da capa — fallback quando a imagem não pode
 // ser lida via canvas (CORS) ou falha ao carregar.
@@ -52,6 +57,12 @@ function applyCoverTint(sr, sg, sb) {
     navTinted = true;
     sidebar.style.background = `linear-gradient(180deg, rgba(${sr},${sg},${sb},${Math.min(.8, .5 * k)}), rgba(${sr},${sg},${sb},${Math.min(.55, .28 * k)}) 45%, rgba(10,10,22,.5))`;
     sidebar.style.borderRightColor = `rgba(${sr},${sg},${sb},${Math.min(.9, .6 * k)})`;
+  }
+  const titlebar = document.getElementById('titlebar');
+  if (titlebar && fpPlayingNow !== false) {
+    navTinted = true;
+    titlebar.style.background = `linear-gradient(90deg, rgba(${sr},${sg},${sb},${Math.min(.55, .32 * k)}), rgba(${sr},${sg},${sb},${Math.min(.35, .16 * k)}) 55%, rgba(10,10,22,.45))`;
+    titlebar.style.borderBottomColor = `rgba(${sr},${sg},${sb},${Math.min(.8, .45 * k)})`;
   }
 }
 

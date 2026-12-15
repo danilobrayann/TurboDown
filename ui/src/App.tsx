@@ -109,7 +109,13 @@ export default function App() {
     <div className="flex h-full flex-col bg-background text-foreground">
       <LiquifyDefs />
       {/* ═══ Topbar glass — arrastável pela janela sem frame ═══ */}
-      <header className="glass-strong mx-3 mt-3 flex h-12 shrink-0 items-center gap-3 rounded-2xl px-4">
+      <header
+        className="glass-strong mx-3 mt-3 flex h-12 shrink-0 items-center gap-3 rounded-2xl px-4"
+        style={navTint ? {
+          background: `linear-gradient(90deg, rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.55, .32 * tintIntensity)}), rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.35, .16 * tintIntensity)}) 55%, rgba(10,10,22,.45))`,
+          borderBottomColor: `rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.8, .45 * tintIntensity)})`,
+        } : undefined}
+      >
         <div className="drag-region flex h-full flex-1 items-center gap-3">
           <button
             onClick={() => setSidebarOpen((v) => !v)}

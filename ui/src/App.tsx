@@ -159,8 +159,8 @@ export default function App() {
         <aside
           className="glass flex w-56 shrink-0 flex-col gap-1 overflow-y-auto rounded-2xl p-3"
           style={navTint ? {
-            background: `linear-gradient(180deg, rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.65, .30 * tintIntensity)}), rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.4, .13 * tintIntensity)}) 45%, rgba(10,10,22,.5))`,
-            borderRightColor: `rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.85, .4 * tintIntensity)})`,
+            background: `linear-gradient(180deg, rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.8, .5 * tintIntensity)}), rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.55, .28 * tintIntensity)}) 45%, rgba(10,10,22,.5))`,
+            borderRightColor: `rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.9, .6 * tintIntensity)})`,
           } : undefined}
         >
           <nav className="flex flex-1 flex-col gap-1">

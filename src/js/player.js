@@ -50,8 +50,8 @@ function applyCoverTint(sr, sg, sb) {
   const sidebar = document.getElementById('sidebar');
   if (sidebar && fpPlayingNow !== false) {
     navTinted = true;
-    sidebar.style.background = `linear-gradient(180deg, rgba(${sr},${sg},${sb},${Math.min(.65, .30 * k)}), rgba(${sr},${sg},${sb},${Math.min(.4, .13 * k)}) 45%, rgba(10,10,22,.5))`;
-    sidebar.style.borderRightColor = `rgba(${sr},${sg},${sb},${Math.min(.85, .4 * k)})`;
+    sidebar.style.background = `linear-gradient(180deg, rgba(${sr},${sg},${sb},${Math.min(.8, .5 * k)}), rgba(${sr},${sg},${sb},${Math.min(.55, .28 * k)}) 45%, rgba(10,10,22,.5))`;
+    sidebar.style.borderRightColor = `rgba(${sr},${sg},${sb},${Math.min(.9, .6 * k)})`;
   }
 }
 

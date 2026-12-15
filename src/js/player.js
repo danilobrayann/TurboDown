@@ -34,17 +34,24 @@ function hashTintColor(seed) {
   return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
 }
 
+// Intensidade do tinte configurável em Ajustes → Aparência (0-100, padrão 60)
+function tintIntensity() {
+  try { return Math.min(100, Math.max(0, parseInt(localStorage.getItem('td-tint-intensity') || '60', 10))); }
+  catch (e) { return 60; }
+}
+
 function applyCoverTint(sr, sg, sb) {
   lastTintRgb = [sr, sg, sb];
+  const k = tintIntensity() / 60;
   const hero = document.querySelector('.dash-hero');
-  if (hero) hero.style.background = `linear-gradient(135deg, rgba(${sr},${sg},${sb},.28), rgba(${sb},${sr},${sg},.18), rgba(${sg},${sb},${sr},.14))`;
-  document.documentElement.style.setProperty('--dash-glow', `rgba(${sr},${sg},${sb},.35)`);
+  if (hero) hero.style.background = `linear-gradient(135deg, rgba(${sr},${sg},${sb},${Math.min(.6, .28 * k)}), rgba(${sb},${sr},${sg},${Math.min(.4, .18 * k)}), rgba(${sg},${sb},${sr},${Math.min(.35, .14 * k)}))`;
+  document.documentElement.style.setProperty('--dash-glow', `rgba(${sr},${sg},${sb},${Math.min(.7, .35 * k)})`);
   // Sidebar assume a cor da capa enquanto a música toca
   const sidebar = document.getElementById('sidebar');
   if (sidebar && fpPlayingNow !== false) {
     navTinted = true;
-    sidebar.style.background = `linear-gradient(180deg, rgba(${sr},${sg},${sb},.30), rgba(${sr},${sg},${sb},.13) 45%, rgba(10,10,22,.5))`;
-    sidebar.style.borderRightColor = `rgba(${sr},${sg},${sb},.4)`;
+    sidebar.style.background = `linear-gradient(180deg, rgba(${sr},${sg},${sb},${Math.min(.65, .30 * k)}), rgba(${sr},${sg},${sb},${Math.min(.4, .13 * k)}) 45%, rgba(10,10,22,.5))`;
+    sidebar.style.borderRightColor = `rgba(${sr},${sg},${sb},${Math.min(.85, .4 * k)})`;
   }
 }
 
@@ -93,7 +100,15 @@ async function pollMusicMeta() {
   const ytWv = document.getElementById('youtube-player');
   if (!ytWv) return;
   try {
-    const meta = await fpExec(FP_META_YT_JS, ytWv);
+    let meta = await fpExec(FP_META_YT_JS, ytWv);
+    // YouTube Music não tem ?v= na URL — o ytMeta volta sem capa/título;
+    // cai pro meta da player bar (ytmusic-player-bar).
+    if ((!meta || (!meta.cover && !meta.title)) && FP_SELS.ytmMeta) {
+      const ym = await fpExec(FP_SELS.ytmMeta, ytWv);
+      if (ym && (ym.cover || ym.title)) {
+        meta = { ...(meta || {}), cover: ym.cover || (meta && meta.cover) || '', title: ym.title || (meta && meta.title) || '', artist: ym.artist || (meta && meta.artist) || '' };
+      }
+    }
     if (meta && (meta.title || meta.artist)) {
       const fpTitle = document.getElementById('fp-title');
       const fpArtist = document.getElementById('fp-artist');

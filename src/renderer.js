@@ -83,6 +83,7 @@ const setGradC1          = document.getElementById('set-grad-c1');
 const setGradC2          = document.getElementById('set-grad-c2');
 const setBlur            = document.getElementById('set-blur');
 const setOpacity         = document.getElementById('set-opacity');
+const setTintIntensity   = document.getElementById('set-tint-intensity');
 const setTransparency    = document.getElementById('set-transparency');
 const setDefaultVideoFormat = document.getElementById('set-default-video-format');
 const setDefaultAudioFormat = document.getElementById('set-default-audio-format');
@@ -160,6 +161,7 @@ const gradc2Label        = document.getElementById('gradc2-label');
 const angleVal           = document.getElementById('angle-val');
 const blurVal            = document.getElementById('blur-val');
 const opacityVal         = document.getElementById('opacity-val');
+const tintVal            = document.getElementById('tint-val');
 // Google Web DOM refs
 const googleWebviews        = document.getElementById('google-webviews');
 const googleTabsContainer   = document.getElementById('google-tabs');
@@ -2280,6 +2282,23 @@ setOpacity.addEventListener('input', () => {
   opacityVal.textContent = `${setOpacity.value}%`;
   document.documentElement.style.setProperty('--glass-opacity', (parseInt(setOpacity.value) / 100).toFixed(2));
 });
+
+// Intensidade do tinte da cor da capa (sidebar/hero/glow) — 0-100, padrão 60
+if (setTintIntensity) {
+  try {
+    const ti = parseInt(localStorage.getItem('td-tint-intensity') || '60', 10);
+    setTintIntensity.value = String(ti);
+    if (tintVal) tintVal.textContent = `${ti}%`;
+  } catch (e) {}
+  setTintIntensity.addEventListener('input', () => {
+    if (tintVal) tintVal.textContent = `${setTintIntensity.value}%`;
+    try { localStorage.setItem('td-tint-intensity', setTintIntensity.value); } catch (e) {}
+    // Reaplica na hora se houver faixa tocando
+    if (typeof lastTintRgb !== 'undefined' && lastTintRgb && typeof applyCoverTint === 'function') {
+      applyCoverTint(lastTintRgb[0], lastTintRgb[1], lastTintRgb[2]);
+    }
+  });
+}
 
 // Background image
 btnPickBg.addEventListener('click', async () => {

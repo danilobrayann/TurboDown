@@ -90,6 +90,10 @@ export default function App() {
   const artUrl = coverOn ? (track.coverHQ || track.cover || '') : ''
   const [navTint, setNavTint] = useState<{ r: number; g: number; b: number } | null>(null)
   const tintFor = useRef('')
+  const tintIntensity = (() => {
+    try { return Math.min(100, Math.max(0, parseInt(localStorage.getItem('td-tint-intensity') || '60', 10))) / 60 }
+    catch { return 1 }
+  })()
   useEffect(() => {
     if (!artUrl) { tintFor.current = ''; setNavTint(null); return }
     if (tintFor.current === artUrl) return
@@ -155,8 +159,8 @@ export default function App() {
         <aside
           className="glass flex w-56 shrink-0 flex-col gap-1 overflow-y-auto rounded-2xl p-3"
           style={navTint ? {
-            background: `linear-gradient(180deg, rgba(${navTint.r},${navTint.g},${navTint.b},.30), rgba(${navTint.r},${navTint.g},${navTint.b},.13) 45%, rgba(10,10,22,.5))`,
-            borderRightColor: `rgba(${navTint.r},${navTint.g},${navTint.b},.4)`,
+            background: `linear-gradient(180deg, rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.65, .30 * tintIntensity)}), rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.4, .13 * tintIntensity)}) 45%, rgba(10,10,22,.5))`,
+            borderRightColor: `rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.85, .4 * tintIntensity)})`,
           } : undefined}
         >
           <nav className="flex flex-1 flex-col gap-1">

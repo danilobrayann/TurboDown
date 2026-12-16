@@ -2440,6 +2440,7 @@ if (setSponsorblock) {
   };
 
   const tick = () => {
+    if (document.hidden) return;
     const now = new Date();
     if (clockEl) {
       clockEl.textContent = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -2478,7 +2479,7 @@ if (setSponsorblock) {
     } catch (e) {}
     const dlEl = document.getElementById('dash-dl-count');
     if (dlEl) dlEl.textContent = String(downloads.size);
-    setInterval(() => { const el = document.getElementById('dash-dl-count'); if (el) el.textContent = String(downloads.size); }, 3000);
+    setInterval(() => { if (document.hidden) return; const el = document.getElementById('dash-dl-count'); if (el) el.textContent = String(downloads.size); }, 3000);
   })();
 })();
 
@@ -2635,9 +2636,46 @@ function setGoogleTabUrl(tab, url, title) {
   renderGoogleTabs();
 }
 
+// Abas do Google Web inativas há muito tempo são "descarregadas": o webview
+// sai do DOM (libera o processo renderer) e é recriado ao voltar — a sessão
+// persiste via partition persist:google. Abas privadas nunca são descarregadas.
+const GOOGLE_TAB_IDLE_MS = 10 * 60 * 1000;
+
+function ensureGoogleTabWebview(tab) {
+  if (!tab.unloaded) return;
+  const wv = document.createElement('webview');
+  wv.className = 'google-webview';
+  wv.setAttribute('partition', tab.isPrivate ? 'google-private' : 'persist:google');
+  wv.setAttribute('allowpopups', '');
+  wv.setAttribute('webpreferences', 'contextIsolation=false');
+  tab.webview = wv;
+  tab.unloaded = false;
+  attachGoogleTabEvents(tab);
+  googleWebviews.appendChild(wv);
+  wv.src = tab.url || GOOGLE_HOME_URL;
+}
+
+function unloadGoogleTab(tab) {
+  if (tab.unloaded || tab.isPrivate || tab.id === activeGoogleTabId) return;
+  try { tab.url = tab.webview.getURL() || tab.url; } catch (e) {}
+  tab.webview.remove();
+  tab.unloaded = true;
+}
+
+setInterval(() => {
+  if (document.hidden) return;
+  const now = Date.now();
+  googleTabs.forEach((tab) => {
+    if (tab.id === activeGoogleTabId || tab.isPrivate || tab.unloaded) return;
+    if (now - (tab.lastActiveAt || 0) > GOOGLE_TAB_IDLE_MS) unloadGoogleTab(tab);
+  });
+}, 60000);
+
 function selectGoogleTab(id) {
   const tab = googleTabs.get(id);
   if (!tab) return;
+  ensureGoogleTabWebview(tab);
+  tab.lastActiveAt = Date.now();
   activeGoogleTabId = id;
   activeGoogleWebview = tab.webview;
   googleTabs.forEach((item, tabId) => {
@@ -2706,6 +2744,8 @@ function createGoogleTab(isPrivate = false, initialUrl = GOOGLE_HOME_URL) {
     title: isPrivate ? 'Aba privada' : 'Nova guia',
     url: initialUrl,
     isPrivate,
+    lastActiveAt: Date.now(),
+    unloaded: false,
     webview
   };
   googleTabs.set(id, tab);

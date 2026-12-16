@@ -483,6 +483,7 @@ function syncDashHero() {
   if (hero) hero.style.background = on ? 'transparent' : '';
 }
 setInterval(async () => {
+  if (document.hidden) return; // janela oculta/minimizada — não gasta IPC/CPU
   const bar = document.getElementById('fp-bar');
   if (!bar) return;
   const ytWv = document.getElementById('youtube-player');

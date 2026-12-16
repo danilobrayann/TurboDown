@@ -47,8 +47,9 @@
     });
   }
 
-  // Poll 1s — só quando o card está visível (tem música)
+  // Poll 1s — só quando o card está visível (tem música) e a janela não está oculta
   setInterval(async () => {
+    if (document.hidden) return;
     if (!dnp || dnp.classList.contains('hidden')) return;
     const st = await exec(STATE_JS);
     if (!st) return;

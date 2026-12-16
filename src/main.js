@@ -9,7 +9,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const https = require('https');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const Store = require('electron-store');
 const { autoUpdater } = require('electron-updater');
 const { isAdRequest, isTrackerRequest, isYouTubeAdStream } = require('./browser-utils');
@@ -24,6 +24,7 @@ const {
   getFormatArgs,
   validateDownloadRequest
 } = require('./download-utils');
+const { parsePartName, partGroupKey, prefixSizeBytes, isTooBigError } = require('./cloud-utils');
 
 // Keep existing preferences and downloads settings after the product rename.
 const userDataPath = path.join(app.getPath('appData'), 'YouTube Desktop');
@@ -606,13 +607,6 @@ const NON_COMPRESS_EXT = new Set([
   '.xlsx', '.pptx', '.epub', '.mobi', '.psd', '.ai', '.sketch'
 ]);
 
-// Reconhece nome de parte: "nome.part001.ext" -> { stem: 'nome', ext: '.ext', num: 1 }
-function parsePartName(fileName) {
-  const m = String(fileName || '').match(/^(.*)\.part(\d{3,})\.([^.]+)$/i);
-  if (!m) return null;
-  return { stem: m[1], num: parseInt(m[2], 10), ext: '.' + m[3] };
-}
-
 const TRASH_TTL = 30 * 24 * 60 * 60 * 1000; // 30 dias na lixeira
 
 ipcMain.handle('telegram-get-files', () => {
@@ -791,8 +785,8 @@ ipcMain.handle('open-external-url', (_e, url) => {
 // Traduz erros do Bot API do Telegram para mensagens claras
 function tgDownloadError(e) {
   const m = String((e && e.message) || e || '');
-  if (/file is too big|too large/i.test(m)) {
-    return 'Arquivo maior que 20MB: o Bot API do Telegram não baixa arquivos grandes. Reenvie o arquivo (o TurboDown agora divide em partes menores) ou use a Nuvem 2.';
+  if (isTooBigError(m)) {
+    return 'Arquivo maior que 20MB: o Bot API não baixa arquivos grandes. Se a Nuvem 2 estiver conectada no mesmo grupo o download tenta por ela automaticamente — caso contrário, reenvie o arquivo.';
   }
   return m;
 }
@@ -817,6 +811,51 @@ function tgDlClear(key) {
   if (s[key]) { delete s[key]; store.set(TG_DL_STATES_KEY, s); }
 }
 
+// ── Fallback MTProto ─────────────────────────────────────────────────────────
+// Quando o Bot API falha (ex.: "file is too big" em arquivos antigos >20MB),
+// tenta baixar a mesma mensagem via Nuvem 2 — funciona se o usuário estiver
+// logado na Nuvem 2 com o mesmo grupo/chat.
+async function findMtprotoEntryByMessageId(messageId) {
+  try {
+    const mid = Number(messageId);
+    if (!mid) return null;
+    const st = await mtproto.status();
+    if (!st || !st.authorized) return null;
+    const idx = await mtproto.getIndex(false);
+    if (!idx || !idx.success || !Array.isArray(idx.files)) return null;
+    return idx.files.find(f => Number(f.messageId) === mid) || null;
+  } catch (e) { return null; }
+}
+
+// Baixa a mensagem MTProto direto pra destPath (streaming via outputFile)
+async function mtprotoDownloadMessageTo(messageId, destPath, onProgress) {
+  const match = await findMtprotoEntryByMessageId(messageId);
+  if (!match) return null;
+  const r = await mtproto.downloadFileTo(match.id, destPath, onProgress);
+  return r && r.success ? r : null;
+}
+
+// Baixa a mensagem MTProto pra um arquivo temp e escreve num WriteStream existente
+// (usado nas mesclagens de partes, onde o destino já está aberto)
+async function mtprotoPipeMessageTo(messageId, ws) {
+  const match = await findMtprotoEntryByMessageId(messageId);
+  if (!match) return false;
+  const tmp = path.join(os.tmpdir(), `tdmt-${Date.now()}-${Math.random().toString(36).slice(2)}.bin`);
+  try {
+    const r = await mtproto.downloadFileTo(match.id, tmp);
+    if (!r || !r.success) return false;
+    const { Readable } = require('stream');
+    for await (const chunk of Readable.from(fs.createReadStream(tmp))) {
+      if (!ws.write(chunk)) await new Promise(r2 => ws.once('drain', r2));
+    }
+    return true;
+  } catch (e) {
+    return false;
+  } finally {
+    try { fs.unlinkSync(tmp); } catch (_) {}
+  }
+}
+
 // Baixa uma entrada da nuvem direto pra um caminho de destino (sem diálogo).
 // Usado tanto pelo download unitário quanto pelo download em massa.
 // onProgress(loaded, total) é chamado ~4x/seg durante a gravação.
@@ -838,7 +877,7 @@ async function downloadTelegramEntryTo(entry, bot, destPath, onProgress = null) 
   if (entry.isSplit && Array.isArray(entry.parts) && entry.parts.length > 1) {
     const parts = entry.parts;
     const stateKey = `split|${entry.id}|${destPath}`;
-    const prefixSize = (n) => parts.slice(0, n).reduce((s, p) => s + (p.size || 0), 0);
+    const prefixSize = (n) => prefixSizeBytes(parts, n);
     // Retomada: só continua se o parcial no disco bater com as partes feitas
     const saved = tgDlStates()[stateKey];
     let startIndex = 0, resuming = false;
@@ -894,7 +933,7 @@ async function downloadTelegramEntryTo(entry, bot, destPath, onProgress = null) 
     if (siblings.length > 1) {
       const sibTotal = siblings.reduce((s, x) => s + (x.f.size || 0), 0);
       const stateKey = `parts|${entry.id}|${destPath}`;
-      const sibPrefix = (n) => siblings.slice(0, n).reduce((s, x) => s + (x.f.size || 0), 0);
+      const sibPrefix = (n) => prefixSizeBytes(siblings.map(x => x.f), n);
       const saved = tgDlStates()[stateKey];
       let startIdx = 0, resuming = false;
       if (saved && saved.nextIndex > 0 && saved.nextIndex < siblings.length
@@ -909,13 +948,21 @@ async function downloadTelegramEntryTo(entry, bot, destPath, onProgress = null) 
       try {
         for (let i = startIdx; i < siblings.length; i++) {
           const s = siblings[i];
-          const info = await bot.getFile(s.f.fileId);
-          if (!info || !info.file_path) { ws.destroy(); return { success: false, message: `Parte ${s.p.num} indisponível` }; }
-          const res = await fetch(bot.fileDownloadUrl(info.file_path));
-          if (!res.ok || !res.body) { ws.destroy(); return { success: false, message: `Falha ao baixar parte ${s.p.num}` }; }
-          const buf = Buffer.from(await res.arrayBuffer());
-          if (!ws.write(buf)) await new Promise(r => ws.once('drain', r));
-          written += buf.length;
+          let info = null;
+          try { info = await bot.getFile(s.f.fileId); } catch (e) { info = null; }
+          if (info && info.file_path) {
+            const res = await fetch(bot.fileDownloadUrl(info.file_path));
+            if (!res.ok || !res.body) { ws.destroy(); return { success: false, message: `Falha ao baixar parte ${s.p.num}` }; }
+            const rs = Readable.fromWeb(res.body);
+            for await (const chunk of rs) {
+              if (!ws.write(chunk)) await new Promise(r => ws.once('drain', r));
+            }
+          } else {
+            // Fallback MTProto: partes antigas >20MB que o Bot API não baixa
+            const okMt = await mtprotoPipeMessageTo(s.f.messageId, ws);
+            if (!okMt) { ws.destroy(); return { success: false, message: `Parte ${s.p.num} indisponível` }; }
+          }
+          written += s.f.size || 0;
           partsDone = i + 1;
           report(written, sibTotal || totalBytes);
           tgDlSave(stateKey, partsDone, siblings.length);
@@ -934,7 +981,12 @@ async function downloadTelegramEntryTo(entry, bot, destPath, onProgress = null) 
 
   try {
     const info = await bot.getFile(entry.fileId);
-    if (!info || !info.file_path) return { success: false, message: 'Arquivo indisponível no Telegram' };
+    if (!info || !info.file_path) {
+      // Fallback MTProto (arquivo legado >20MB que o Bot API não baixa)
+      const fb = await mtprotoDownloadMessageTo(entry.messageId, destPath, report);
+      if (fb) { if (onProgress) onProgress(totalBytes || 0, totalBytes); return { success: true, path: destPath, via: 'mtproto' }; }
+      return { success: false, message: 'Arquivo indisponível no Telegram' };
+    }
     const res = await fetch(bot.fileDownloadUrl(info.file_path));
     if (!res.ok || !res.body) return { success: false, message: `Falha no download (${res.status})` };
     const total = Number(res.headers.get('content-length')) || totalBytes;
@@ -955,6 +1007,10 @@ async function downloadTelegramEntryTo(entry, bot, destPath, onProgress = null) 
     if (onProgress) onProgress(loaded, total);
     return { success: true, path: destPath };
   } catch (e) {
+    // Fallback MTProto quando o Bot API falha (ex.: "file is too big")
+    try { fs.unlinkSync(destPath); } catch (e2) {}
+    const fb = await mtprotoDownloadMessageTo(entry.messageId, destPath, report);
+    if (fb) { if (onProgress) onProgress(totalBytes || 0, totalBytes); return { success: true, path: destPath, via: 'mtproto' }; }
     return { success: false, message: tgDownloadError(e) };
   }
 }
@@ -1001,7 +1057,7 @@ ipcMain.handle('telegram-download-files', async (_event, ids) => {
   for (const f of files) {
     const p = parsePartName(f.fileName);
     if (p) {
-      const k = `${f.folder || ''}|${p.stem}|${p.ext}`;
+      const k = partGroupKey(f.folder, p);
       if (!partGroups.has(k) || p.num < partGroups.get(k)) partGroups.set(k, p.num);
     }
   }
@@ -1012,7 +1068,7 @@ ipcMain.handle('telegram-download-files', async (_event, ids) => {
     if (!entry) { failed++; continue; }
     const pn = parsePartName(entry.fileName);
     if (pn) {
-      const k = `${entry.folder || ''}|${pn.stem}|${pn.ext}`;
+      const k = partGroupKey(entry.folder, pn);
       const min = partGroups.get(k);
       // Pula partes que não são a primeira do grupo (evita duplicar a mesclagem)
       const siblings = files.filter(x => {
@@ -1214,8 +1270,10 @@ function renameTelegramFolderPrefix(oldName, newName) {
 }
 
 // Baixa todos os arquivos de uma pasta da nuvem pra um tmpDir e compacta em .zip.
-// Retorna { success, zipPath, tmpDir, count } — o chamador é responsável por limpar.
-async function stageCloudFolderZip(folderName) {
+// Streaming: nada é carregado inteiro na RAM. onProgress({loaded,total,percent,fileName})
+// é chamado ~4x/seg durante o download. Retorna { success, zipPath, tmpDir, count }.
+async function stageCloudFolderZip(folderName, onProgress = null) {
+  const { Readable } = require('stream');
   const entries = getTelegramFiles().filter(f => {
     const fo = f.folder || '';
     return (fo === folderName || fo.startsWith(folderName + '/')) && f.fileId && !f.trashDate;
@@ -1224,24 +1282,42 @@ async function stageCloudFolderZip(folderName) {
   const bot = ensureTelegramBot();
   if (!bot) return { success: false, message: 'Bot não conectado' };
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tdcloud-'));
-  const downloadEntry = async (e) => {
-    const info = await bot.getFile(e.fileId);
-    if (!info || !info.file_path) return null;
+
+  // Total de bytes a baixar (partes contam individualmente; split usa a soma das partes)
+  const entryBytes = (e) => (e.isSplit && Array.isArray(e.parts) && e.parts.length > 1)
+    ? e.parts.reduce((s, p) => s + (p.size || 0), 0)
+    : (e.size || 0);
+  const totalBytes = entries.reduce((s, e) => s + entryBytes(e), 0);
+  let loadedBytes = 0, lastProgReport = 0;
+  const reportProgress = (fileName) => {
+    if (!onProgress) return;
+    const now = Date.now();
+    if (now - lastProgReport < 200 && loadedBytes < totalBytes) return;
+    lastProgReport = now;
+    try {
+      onProgress({
+        fileName, loaded: loadedBytes, size: totalBytes,
+        percent: totalBytes ? Math.min(100, Math.floor((loadedBytes / totalBytes) * 100)) : 0
+      });
+    } catch (_) {}
+  };
+  // Baixa um file_id do bot direto pra um WriteStream (lê em chunks)
+  const pipeFileIdTo = async (fileId, ws, onChunk) => {
+    const info = await bot.getFile(fileId);
+    if (!info || !info.file_path) throw new Error('arquivo indisponível');
     const res = await fetch(bot.fileDownloadUrl(info.file_path));
-    if (!res.ok) return null;
-    return Buffer.from(await res.arrayBuffer());
+    if (!res.ok || !res.body) throw new Error(`falha no download (${res.status})`);
+    for await (const chunk of Readable.fromWeb(res.body)) {
+      if (!ws.write(chunk)) await new Promise(r => ws.once('drain', r));
+      loadedBytes += chunk.length;
+      if (onChunk) onChunk(chunk.length);
+      reportProgress();
+    }
   };
   // caminho relativo dentro do zip: folder "raiz/sub" → "sub/"
   const relDir = (e) => {
     const fo = e.folder || '';
-    const rel = fo === folderName ? '' : fo.startsWith(folderName + '/') ? fo.slice(folderName.length + 1) : '';
-    return rel;
-  };
-  const writeSafe = (rel, fileName, buf) => {
-    const safeName = fileName.replace(/[<>:"/\\|?*]/g, '_');
-    const destDir = rel ? path.join(tmpDir, ...rel.split('/').map(s => s.replace(/[<>:"/\\|?*]/g, '_'))) : tmpDir;
-    fs.mkdirSync(destDir, { recursive: true });
-    fs.writeFileSync(path.join(destDir, safeName), buf);
+    return fo === folderName ? '' : fo.startsWith(folderName + '/') ? fo.slice(folderName.length + 1) : '';
   };
   const destPathFor = (rel, fileName) => {
     const safeName = fileName.replace(/[<>:"/\\|?*]/g, '_');
@@ -1249,22 +1325,10 @@ async function stageCloudFolderZip(folderName) {
     fs.mkdirSync(destDir, { recursive: true });
     return path.join(destDir, safeName);
   };
-  // Baixa as partes de um arquivo fatiado direto pra um arquivo destino (streaming)
-  const downloadSplitTo = async (e, destPath) => {
-    const { Readable } = require('stream');
+  const streamTo = async (destPath, writeFn) => {
     const ws = fs.createWriteStream(destPath);
     try {
-      for (const pt of e.parts) {
-        if (!pt.fileId) throw new Error('parte sem file_id');
-        const info = await bot.getFile(pt.fileId);
-        if (!info || !info.file_path) throw new Error('parte indisponível');
-        const res = await fetch(bot.fileDownloadUrl(info.file_path));
-        if (!res.ok || !res.body) throw new Error('falha no download da parte');
-        const rs = Readable.fromWeb(res.body);
-        for await (const chunk of rs) {
-          if (!ws.write(chunk)) await new Promise(r => ws.once('drain', r));
-        }
-      }
+      await writeFn(ws);
       await new Promise((res, rej) => { ws.end(); ws.on('finish', res); ws.on('error', rej); });
       return true;
     } catch (err) {
@@ -1272,6 +1336,17 @@ async function stageCloudFolderZip(folderName) {
       return false;
     }
   };
+  // Baixa as partes de um arquivo fatiado direto pra um arquivo destino (streaming)
+  const downloadSplitTo = async (e, destPath) => streamTo(destPath, async (ws) => {
+    for (const pt of e.parts) {
+      if (!pt.fileId) throw new Error('parte sem file_id');
+      await pipeFileIdTo(pt.fileId, ws);
+    }
+  });
+  // Arquivo normal: stream direto pro destino
+  const downloadNormalTo = async (e, destPath) => streamTo(destPath, async (ws) => {
+    await pipeFileIdTo(e.fileId, ws);
+  });
   try {
     // Separa partes (.partNNN legadas e arquivos fatiados novos) das entradas normais
     const partEntries = [];
@@ -1284,41 +1359,41 @@ async function stageCloudFolderZip(folderName) {
     }
     // Baixa arquivos normais preservando subpastas
     for (const e of normalEntries) {
+      reportProgress(e.fileName);
       try {
-        const buf = await downloadEntry(e);
-        if (buf) writeSafe(relDir(e), e.fileName, buf);
+        await downloadNormalTo(e, destPathFor(relDir(e), e.fileName));
       } catch (err) { /* pula arquivo com falha */ }
     }
     // Arquivos fatiados (entrada única): remonta as partes no destino
     for (const e of splitEntries) {
+      reportProgress(e.fileName);
       try {
         await downloadSplitTo(e, destPathFor(relDir(e), e.fileName));
       } catch (err) { /* pula arquivo com falha */ }
     }
-    // Remonta partes: agrupa por pasta+stem+ext, baixa em ordem e junta
+    // Remonta partes: agrupa por pasta+stem+ext e escreve em streaming (sem Buffer.concat)
     const groups = new Map();
     for (const e of partEntries) {
       const p = parsePartName(e.fileName);
-      const key = `${e.folder || ''}|${p.stem}|${p.ext}`;
+      const key = partGroupKey(e.folder, p);
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push({ e, num: p.num });
     }
     for (const [, parts] of groups) {
       try {
         parts.sort((a, b) => a.num - b.num);
-        const chunks = [];
-        let okAll = true;
-        for (const pt of parts) {
-          const buf = await downloadEntry(pt.e);
-          if (!buf) { okAll = false; break; }
-          chunks.push(buf);
-        }
-        if (!okAll) continue;
         const first = parts[0];
         const p = parsePartName(first.e.fileName);
-        writeSafe(relDir(first.e), `${p.stem}${p.ext}`, Buffer.concat(chunks));
+        const dest = destPathFor(relDir(first.e), `${p.stem}${p.ext}`);
+        const ok = await streamTo(dest, async (ws) => {
+          for (const pt of parts) {
+            await pipeFileIdTo(pt.e.fileId, ws);
+          }
+        });
+        if (!ok) { try { fs.unlinkSync(dest); } catch (e2) {} }
       } catch (err) { /* pula grupo com falha */ }
     }
+    if (onProgress) onProgress({ fileName: `Pasta ${folderName}`, loaded: totalBytes, size: totalBytes, percent: 100, finished: true });
     const zipPath = path.join(os.tmpdir(), `tdfolder-${Date.now()}.zip`);
     await new Promise((resolve) => {
       const ps = spawn('powershell.exe', ['-NoProfile', '-Command',
@@ -1344,7 +1419,12 @@ function cleanupStagedFolder(staged) {
 }
 
 ipcMain.handle('telegram-download-folder', async (_event, folderName) => {
-  const staged = await stageCloudFolderZip(folderName);
+  const staged = await stageCloudFolderZip(folderName, (p) => {
+    sendTelegramDownloadProgress({
+      fileName: `📁 ${folderName}`, loaded: p.loaded, size: p.size || p.loaded,
+      percent: p.percent, folderZip: true
+    });
+  });
   if (!staged.success) return staged;
   const { zipPath, count } = staged;
   try {
@@ -1366,7 +1446,12 @@ ipcMain.handle('telegram-send-folder', async (_event, { folder, chatId } = {}) =
   if (!chatId) return { success: false, message: 'Destino não informado' };
   const bot = ensureTelegramBot();
   if (!bot) return { success: false, message: 'Bot não conectado' };
-  const staged = await stageCloudFolderZip(folder);
+  const staged = await stageCloudFolderZip(folder, (p) => {
+    sendTelegramDownloadProgress({
+      fileName: `📁 ${folder}`, loaded: p.loaded, size: p.size || p.loaded,
+      percent: p.percent, folderZip: true
+    });
+  });
   if (!staged.success) return staged;
   const MAXPART = 45 * 1024 * 1024;
   const partPaths = [];
@@ -1567,10 +1652,20 @@ ipcMain.handle('telegram-preview-file', async (_event, id) => {
     const info = await bot.getFile(entry.fileId);
     if (!info || !info.file_path) return { success: false, message: 'Arquivo indisponível' };
     const res = await fetch(bot.fileDownloadUrl(info.file_path));
-    if (!res.ok) return { success: false, message: `Falha no download (${res.status})` };
+    if (!res.ok || !res.body) return { success: false, message: `Falha no download (${res.status})` };
     const ext = path.extname(entry.fileName) || '';
     const tmp = path.join(os.tmpdir(), `tdpreview-${Date.now()}${ext}`);
-    fs.writeFileSync(tmp, Buffer.from(await res.arrayBuffer()));
+    const { Readable: PreviewReadable } = require('stream');
+    const ws = fs.createWriteStream(tmp);
+    try {
+      for await (const chunk of PreviewReadable.fromWeb(res.body)) {
+        if (!ws.write(chunk)) await new Promise(r => ws.once('drain', r));
+      }
+      await new Promise((res2, rej) => { ws.end(); ws.on('finish', res2); ws.on('error', rej); });
+    } catch (e2) {
+      try { ws.destroy(); fs.unlinkSync(tmp); } catch (e3) {}
+      throw e2;
+    }
     return { success: true, path: tmp, name: entry.fileName, ext };
   } catch (e) {
     return { success: false, message: tgDownloadError(e) };
@@ -2784,6 +2879,9 @@ app.whenReady().then(() => {
   createWindow();
   createTray();
 
+  // Verifica yt-dlp desatualizado ~45s após abrir (não atrapalha o boot)
+  setTimeout(() => { notifyIfYtDlpOutdated().catch(() => {}); }, 45000);
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
     else if (mainWindow) mainWindow.show();
@@ -3027,6 +3125,29 @@ function getYtDlpPath() {
   return 'yt-dlp';
 }
 
+// ─── aria2c (download fragmentado) ───────────────────────────────────────────
+// Se o aria2c estiver disponível (bin/ ou PATH), downloads de VÍDEO usam
+// conexões paralelas — mais rápido e com retomada nativa por segmento.
+let aria2PathCache;
+function getAria2Path() {
+  if (aria2PathCache !== undefined) return aria2PathCache;
+  const candidates = [
+    path.join(process.resourcesPath || '', 'bin', 'aria2c.exe'),
+    path.join(__dirname, '..', 'bin', 'aria2c.exe'),
+    path.join(app.getPath('userData'), 'bin', 'aria2c.exe'),
+    'aria2c'
+  ];
+  for (const c of candidates) {
+    if (c !== 'aria2c' && !fs.existsSync(c)) continue;
+    try {
+      const r = spawnSync(c, ['--version'], { shell: false, windowsHide: true, timeout: 5000 });
+      if (!r.error && r.status === 0) { aria2PathCache = c; return c; }
+    } catch (e) {}
+  }
+  aria2PathCache = null;
+  return null;
+}
+
 // ─── Helper: Get ffmpeg binary path ─────────────────────────────────────────
 function getFfmpegPath() {
   const candidates = [
@@ -3234,6 +3355,13 @@ function createDownloadPlan(request, { noCookies = false, cookiesFile = null } =
   if (fs.existsSync(ffmpegPath)) {
     args.push('--ffmpeg-location', path.dirname(ffmpegPath));
   }
+
+  // aria2c: downloads fragmentados paralelos pra vídeo (não pra áudio/extração)
+  const aria2 = getAria2Path();
+  if (aria2 && !isAudio) {
+    args.push('--downloader', 'aria2c');
+    args.push('--downloader-args', 'aria2c:-x16 -s16 -k1M --file-allocation=none --summary-interval=0 --console-log-level=warn');
+  }
   if (isPlaylist && request.playlistItems) {
     args.push('--playlist-items', request.playlistItems);
   }
@@ -3391,12 +3519,12 @@ async function runDownloadJob(job) {
 
       const progressMatch = trimmed.match(
         /\[download\]\s+([\d.]+)%\s+of\s+([\d.]+\w+)(?:\s+at\s+([\d.]+\w+\/s))?(?:\s+ETA\s+([\d:]+))?/
-      );
+      ) || trimmed.match(/\[download\]\s+([\d.]+)%/);
       if (progressMatch) {
         job.lastProgress = Number.parseFloat(progressMatch[1]);
         sendDownloadProgress(job, {
           percent: job.lastProgress,
-          size: progressMatch[2],
+          size: progressMatch[2] || '',
           speed: progressMatch[3] || '',
           eta: progressMatch[4] || '',
           currentItem: job.currentItem,
@@ -3713,11 +3841,68 @@ async function checkInstalledTool(command, args) {
   return { installed: true, version: output.split(/\r?\n/)[0] || 'Versão desconhecida' };
 }
 
+// ─── yt-dlp desatualizado ────────────────────────────────────────────────────
+function parseYtDlpVersion(text) {
+  const m = String(text || '').match(/\d{4}\.\d{1,2}\.\d{1,2}/);
+  return m ? m[0] : null;
+}
+
+function compareToolVersions(a, b) {
+  const pa = String(a).split('.').map(n => parseInt(n, 10) || 0);
+  const pb = String(b).split('.').map(n => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+async function fetchLatestYtDlpVersion() {
+  try {
+    const res = await fetch('https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest', {
+      headers: { 'user-agent': 'TurboDown', accept: 'application/vnd.github+json' }
+    });
+    if (!res.ok) return null;
+    const j = await res.json();
+    const tag = String(j.tag_name || '').replace(/^yt-dlp\//i, '').replace(/^v/i, '');
+    const m = tag.match(/\d{4}\.\d{1,2}\.\d{1,2}/);
+    return m ? m[0] : null;
+  } catch (e) { return null; }
+}
+
+// Avisa (no máx. 1x/dia) quando o yt-dlp instalado está atrás do último release —
+// versão velha é a causa nº 1 de erros de download ("file too big", 403, etc.)
+async function notifyIfYtDlpOutdated() {
+  try {
+    const ytDlp = await checkInstalledTool(getYtDlpPath(), ['--version']);
+    if (!ytDlp.installed) return;
+    const current = parseYtDlpVersion(ytDlp.version);
+    const latest = await fetchLatestYtDlpVersion();
+    if (!current || !latest || compareToolVersions(latest, current) <= 0) return;
+    const today = new Date().toISOString().slice(0, 10);
+    if (store.get('ytdlp.outdatedNotified') === today) return;
+    store.set('ytdlp.outdatedNotified', today);
+    if (Notification.isSupported()) {
+      new Notification({
+        title: 'yt-dlp desatualizado',
+        body: `Versão instalada ${current} — mais recente ${latest}. Abra Configurações → Diagnóstico para atualizar.`,
+        appName: 'TurboDown'
+      }).show();
+    }
+  } catch (e) {}
+}
+
 ipcMain.handle('check-download-tools', async () => {
   const [ytDlp, ffmpeg] = await Promise.all([
     checkInstalledTool(getYtDlpPath(), ['--version']),
     checkInstalledTool(getFfmpegPath(), ['-version'])
   ]);
+  const current = ytDlp.installed ? parseYtDlpVersion(ytDlp.version) : null;
+  const latest = current ? await fetchLatestYtDlpVersion() : null;
+  if (current && latest) {
+    ytDlp.latest = latest;
+    ytDlp.outdated = compareToolVersions(latest, current) > 0;
+  }
   return { ytDlp, ffmpeg };
 });
 

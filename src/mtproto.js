@@ -237,7 +237,8 @@ function applyMeta(files) {
 }
 function saveMeta(meta) { storeRef.set(META_KEY, meta); }
 
-async function downloadFile(id, destPath) {
+// Baixa uma mensagem direto pra arquivo em disco (streaming — não carrega na RAM)
+async function downloadFileTo(id, destPath, onProgress) {
   if (!cloudChat) return { success: false, message: 'Nenhum chat nuvem escolhido' };
   const c = await ensureConnected();
   const entity = await cloudEntity(c);
@@ -247,11 +248,18 @@ async function downloadFile(id, destPath) {
   if (!message || !(message.document || message.photo || message.video)) {
     return { success: false, message: 'Mídia não encontrada nessa mensagem' };
   }
-  const buffer = await c.downloadMedia(message, {});
-  if (!buffer || !buffer.length) return { success: false, message: 'Download vazio' };
   fs.mkdirSync(path.dirname(destPath), { recursive: true });
-  fs.writeFileSync(destPath, buffer);
+  await c.downloadMedia(message, {
+    outputFile: destPath,
+    progressCallback: onProgress
+      ? (done, total) => { try { onProgress(done, total); } catch (_) {} }
+      : undefined
+  });
   return { success: true, path: destPath };
+}
+
+async function downloadFile(id, destPath) {
+  return downloadFileTo(id, destPath);
 }
 
 // ── Upload ───────────────────────────────────────────────────────────────────
@@ -399,6 +407,7 @@ module.exports = {
   setCloudChat,
   getIndex,
   downloadFile,
+  downloadFileTo,
   uploadFile,
   deleteFiles,
   setEntryFolder,

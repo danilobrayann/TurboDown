@@ -2104,7 +2104,7 @@ async function checkDownloadTools() {
     const ytDlpPath = await api.getYtDlpPath();
 
     toolYtDlpStatus.textContent = tools.ytDlp.installed
-      ? `Instalado — ${tools.ytDlp.version}${ytDlpPath.includes('resources') ? ' (embutido)' : ''}`
+      ? `Instalado — ${tools.ytDlp.version}${tools.ytDlp.outdated ? ` ⚠ desatualizado (latest ${tools.ytDlp.latest})` : ''}${ytDlpPath.includes('resources') ? ' (embutido)' : ''}`
       : `Não encontrado — ${tools.ytDlp.error || 'verifique a instalação'}`;
     toolFfmpegStatus.textContent = tools.ffmpeg.installed
       ? `Instalado — ${tools.ffmpeg.version}${ffmpegPath.includes('resources') ? ' (embutido)' : ''}`

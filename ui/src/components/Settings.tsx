@@ -537,7 +537,7 @@ function DiagnosticsGroup() {
 
   const toolStatus = (t: any, path: string) =>
     t?.installed
-      ? `Instalado — ${t.version || '?'}${path.includes('resources') ? ' (embutido)' : ''}`
+      ? `Instalado — ${t.version || '?'}${t.outdated ? ` ⚠ desatualizado (latest ${t.latest})` : ''}${path.includes('resources') ? ' (embutido)' : ''}`
       : `Não encontrado${t?.error ? ` — ${t.error}` : ''}`
 
   return (

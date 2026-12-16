@@ -425,7 +425,7 @@ function Diagnostics() {
     } catch (e: any) { alert(`Falha ao atualizar yt-dlp: ${e?.message}`) } finally { setBusy('') }
   }
   const toolStatus = (t: any, path: string) =>
-    t?.installed ? `Instalado — ${t.version || '?'}${path.includes('resources') ? ' (embutido)' : ''}` : `Não encontrado${t?.error ? ` — ${t.error}` : ''}`
+    t?.installed ? `Instalado — ${t.version || '?'}${t.outdated ? ` ⚠ desatualizado (latest ${t.latest})` : ''}${path.includes('resources') ? ' (embutido)' : ''}` : `Não encontrado${t?.error ? ` — ${t.error}` : ''}`
 
   const row = (title: string, sub: string, right: React.ReactNode) => (
     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, borderRadius: '12px', bgcolor: 'rgba(255,255,255,.04)', p: 2 }}>

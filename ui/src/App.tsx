@@ -112,8 +112,8 @@ export default function App() {
       <header
         className="glass-strong mx-3 mt-3 flex h-12 shrink-0 items-center gap-3 rounded-2xl px-4"
         style={navTint ? {
-          background: `linear-gradient(90deg, rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.55, .32 * tintIntensity)}), rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.35, .16 * tintIntensity)}) 55%, rgba(10,10,22,.45))`,
-          borderBottomColor: `rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.8, .45 * tintIntensity)})`,
+          background: `linear-gradient(90deg, rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.75, .5 * tintIntensity)}), rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.55, .3 * tintIntensity)}) 55%, rgba(10,10,22,.45))`,
+          borderBottomColor: 'rgba(255,255,255,0.06)',
         } : undefined}
       >
         <div className="drag-region flex h-full flex-1 items-center gap-3">
@@ -165,8 +165,8 @@ export default function App() {
         <aside
           className="glass flex w-56 shrink-0 flex-col gap-1 overflow-y-auto rounded-2xl p-3"
           style={navTint ? {
-            background: `linear-gradient(180deg, rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.8, .5 * tintIntensity)}), rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.55, .28 * tintIntensity)}) 45%, rgba(10,10,22,.5))`,
-            borderRightColor: `rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.9, .6 * tintIntensity)})`,
+            background: `linear-gradient(180deg, rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.9, .68 * tintIntensity)}), rgba(${navTint.r},${navTint.g},${navTint.b},${Math.min(.7, .45 * tintIntensity)}) 45%, rgba(10,10,22,.5))`,
+            borderRightColor: 'rgba(255,255,255,0.09)',
           } : undefined}
         >
           <nav className="flex flex-1 flex-col gap-1">

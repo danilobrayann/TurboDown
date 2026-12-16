@@ -49,20 +49,20 @@ function applyCoverTint(sr, sg, sb) {
   lastTintRgb = [sr, sg, sb];
   const k = tintIntensity() / 60;
   const hero = document.querySelector('.dash-hero');
-  if (hero) hero.style.background = `linear-gradient(135deg, rgba(${sr},${sg},${sb},${Math.min(.6, .28 * k)}), rgba(${sb},${sr},${sg},${Math.min(.4, .18 * k)}), rgba(${sg},${sb},${sr},${Math.min(.35, .14 * k)}))`;
-  document.documentElement.style.setProperty('--dash-glow', `rgba(${sr},${sg},${sb},${Math.min(.7, .35 * k)})`);
+  if (hero) hero.style.background = `linear-gradient(135deg, rgba(${sr},${sg},${sb},${Math.min(.7, .45 * k)}), rgba(${sb},${sr},${sg},${Math.min(.5, .3 * k)}), rgba(${sg},${sb},${sr},${Math.min(.45, .24 * k)}))`;
+  document.documentElement.style.setProperty('--dash-glow', `rgba(${sr},${sg},${sb},${Math.min(.8, .5 * k)})`);
   // Sidebar assume a cor da capa enquanto a música toca
   const sidebar = document.getElementById('sidebar');
   if (sidebar && fpPlayingNow !== false) {
     navTinted = true;
-    sidebar.style.background = `linear-gradient(180deg, rgba(${sr},${sg},${sb},${Math.min(.8, .5 * k)}), rgba(${sr},${sg},${sb},${Math.min(.55, .28 * k)}) 45%, rgba(10,10,22,.5))`;
-    sidebar.style.borderRightColor = `rgba(${sr},${sg},${sb},${Math.min(.9, .6 * k)})`;
+    sidebar.style.background = `linear-gradient(180deg, rgba(${sr},${sg},${sb},${Math.min(.9, .68 * k)}), rgba(${sr},${sg},${sb},${Math.min(.7, .45 * k)}) 45%, rgba(10,10,22,.5))`;
+    sidebar.style.borderRightColor = '';
   }
   const titlebar = document.getElementById('titlebar');
   if (titlebar && fpPlayingNow !== false) {
     navTinted = true;
-    titlebar.style.background = `linear-gradient(90deg, rgba(${sr},${sg},${sb},${Math.min(.55, .32 * k)}), rgba(${sr},${sg},${sb},${Math.min(.35, .16 * k)}) 55%, rgba(10,10,22,.45))`;
-    titlebar.style.borderBottomColor = `rgba(${sr},${sg},${sb},${Math.min(.8, .45 * k)})`;
+    titlebar.style.background = `linear-gradient(90deg, rgba(${sr},${sg},${sb},${Math.min(.75, .5 * k)}), rgba(${sr},${sg},${sb},${Math.min(.55, .3 * k)}) 55%, rgba(10,10,22,.45))`;
+    titlebar.style.borderBottomColor = '';
   }
 }
 

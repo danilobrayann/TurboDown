@@ -9,6 +9,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const https = require('https');
+const http = require('http');
 const { spawn, spawnSync } = require('child_process');
 const Store = require('electron-store');
 const { autoUpdater } = require('electron-updater');
@@ -856,6 +857,219 @@ async function mtprotoPipeMessageTo(messageId, ws) {
   }
 }
 
+// ── Streaming local p/ assistir mídia da nuvem sem baixar o arquivo inteiro ───
+// Um mini-servidor HTTP em 127.0.0.1 serve o conteúdo com suporte a Range
+// (o <video>/<audio> pede trechos e começa a tocar quase na hora).
+// Fontes: Bot API (arquivos ≤20MB e partes ≤19MB), partes mescladas
+// (.partNNN / isSplit) e MTProto (arquivos grandes legados via Nuvem 2).
+const STREAM_MIME = {
+  '.mp4': 'video/mp4', '.m4v': 'video/x-m4v', '.mkv': 'video/x-matroska',
+  '.webm': 'video/webm', '.mov': 'video/quicktime', '.avi': 'video/x-msvideo',
+  '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac',
+  '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.wav': 'audio/wav',
+  '.flac': 'audio/flac', '.wma': 'audio/x-ms-wma'
+};
+let cloudStreamServer = null;
+const partBufCache = new Map(); // fileId -> { buf, ts } — cache curto de partes
+
+function streamMimeFor(name) {
+  return STREAM_MIME[path.extname(String(name || '')).toLowerCase()] || 'application/octet-stream';
+}
+
+function parseHttpRange(header, total) {
+  if (!header || !total) return null;
+  const m = String(header).match(/bytes=(\d*)-(\d*)/);
+  if (!m || (!m[1] && !m[2])) return null;
+  const start = m[1] ? parseInt(m[1], 10) : Math.max(0, total - parseInt(m[2], 10));
+  let end = m[1] ? (m[2] ? parseInt(m[2], 10) : total - 1) : total - 1;
+  if (isNaN(start) || isNaN(end) || start > end || start >= total) return null;
+  end = Math.min(end, total - 1);
+  return { start, end };
+}
+
+// Segmentos ordenados de um arquivo multi-parte (isSplit ou .partNNN legado)
+function cloudStreamSegments(entry) {
+  if (entry.isSplit && Array.isArray(entry.parts) && entry.parts.length > 1) {
+    const segs = entry.parts.filter(p => p.fileId)
+      .map(p => ({ fileId: p.fileId, messageId: p.messageId, size: p.size || 0 }));
+    return segs.length > 1 ? segs : null;
+  }
+  const p = parsePartName(entry.fileName);
+  if (p) {
+    const sibs = getTelegramFiles()
+      .filter(f => f.fileId && (f.folder || '') === (entry.folder || ''))
+      .map(f => ({ f, p: parsePartName(f.fileName) }))
+      .filter(x => x.p && x.p.stem === p.stem && x.p.ext === p.ext)
+      .sort((a, b) => a.p.num - b.p.num);
+    if (sibs.length > 1) {
+      return sibs.map(x => ({ fileId: x.f.fileId, messageId: x.f.messageId, size: x.f.size || 0 }));
+    }
+  }
+  return null;
+}
+
+// Baixa uma parte inteira pra buffer (bot → fallback MTProto). Cache de ~60s.
+async function fetchCloudPartBuffer(seg) {
+  const cached = partBufCache.get(seg.fileId);
+  if (cached && Date.now() - cached.ts < 60000) return cached.buf;
+  let buf = null;
+  try {
+    const bot = ensureTelegramBot();
+    const info = await bot.getFile(seg.fileId);
+    if (info && info.file_path) {
+      const res = await fetch(bot.fileDownloadUrl(info.file_path));
+      if (res.ok) buf = Buffer.from(await res.arrayBuffer());
+    }
+  } catch (e) {}
+  if (!buf && seg.messageId) {
+    const match = await findMtprotoEntryByMessageId(seg.messageId);
+    if (match) {
+      const tmp = path.join(os.tmpdir(), `tdmt-${Date.now()}-${Math.random().toString(36).slice(2)}.bin`);
+      try {
+        const r = await mtproto.downloadFileTo(match.id, tmp);
+        if (r && r.success) buf = fs.readFileSync(tmp);
+      } catch (e) {}
+      try { fs.unlinkSync(tmp); } catch (_) {}
+    }
+  }
+  if (buf) {
+    if (partBufCache.size >= 4) partBufCache.delete(partBufCache.keys().next().value);
+    partBufCache.set(seg.fileId, { buf, ts: Date.now() });
+  }
+  return buf;
+}
+
+async function handleCloudStream(req, res) {
+  const u = new URL(req.url, 'http://127.0.0.1');
+  const m = u.pathname.match(/^\/f\/(.+)$/);
+  if (!m) { res.writeHead(404); res.end(); return; }
+  const entry = getTelegramFiles().find(f => f.id === decodeURIComponent(m[1]));
+  if (!entry) { res.writeHead(404); res.end(); return; }
+  const mime = streamMimeFor(entry.fileName);
+  const range = parseHttpRange(req.headers.range, entry.size || 0);
+  const fail = (code, msg) => { try { res.writeHead(code, { 'Content-Type': 'text/plain' }); res.end(msg || ''); } catch (_) {} };
+
+  // 1) Arquivo multi-parte: mapeia offset global → parte certa
+  const segments = cloudStreamSegments(entry);
+  if (segments && segments.length) {
+    const starts = [];
+    let acc = 0;
+    for (const s of segments) { starts.push(acc); acc += s.size || 0; }
+    const total = acc;
+    const want = range || { start: 0, end: total - 1 };
+    if (want.start >= total) { fail(416); return; }
+    const outEnd = Math.min(want.end, total - 1);
+    const headers = { 'Content-Type': mime, 'Accept-Ranges': 'bytes' };
+    if (range) {
+      headers['Content-Range'] = `bytes ${want.start}-${outEnd}/${total}`;
+      headers['Content-Length'] = outEnd - want.start + 1;
+      res.writeHead(206, headers);
+    } else {
+      headers['Content-Length'] = total;
+      res.writeHead(200, headers);
+    }
+    for (let i = 0; i < segments.length; i++) {
+      const segStart = starts[i];
+      const segEnd = segStart + (segments[i].size || 0) - 1;
+      const a = Math.max(want.start, segStart), b = Math.min(outEnd, segEnd);
+      if (a > b) continue;
+      const buf = await fetchCloudPartBuffer(segments[i]);
+      if (!buf) { try { res.destroy(); } catch (_) {} return; }
+      if (!res.write(buf.subarray(a - segStart, b - segStart + 1))) {
+        await new Promise(r => res.once('drain', r));
+      }
+      if (res.destroyed) return;
+    }
+    res.end();
+    return;
+  }
+
+  // 2) Arquivo único via Bot API (encaminha Range se o Telegram suportar)
+  if (entry.fileId) {
+    try {
+      const bot = ensureTelegramBot();
+      const info = await bot.getFile(entry.fileId);
+      if (info && info.file_path) {
+        const headers = {};
+        if (range) headers.Range = `bytes=${range.start}-${range.end}`;
+        const fres = await fetch(bot.fileDownloadUrl(info.file_path), { headers });
+        if (fres.ok || fres.status === 206) {
+          const h = { 'Content-Type': fres.headers.get('content-type') || mime, 'Accept-Ranges': 'bytes' };
+          const cr = fres.headers.get('content-range');
+          const cl = fres.headers.get('content-length');
+          if (fres.status === 206 && cr) {
+            h['Content-Range'] = cr;
+            if (cl) h['Content-Length'] = cl;
+            res.writeHead(206, h);
+          } else {
+            h['Content-Length'] = entry.size || cl || '';
+            res.writeHead(200, h);
+          }
+          const { Readable } = require('stream');
+          for await (const chunk of Readable.fromWeb(fres.body)) {
+            if (!res.write(chunk)) await new Promise(r => res.once('drain', r));
+            if (res.destroyed) return;
+          }
+          res.end();
+          return;
+        }
+      }
+    } catch (e) {}
+    // getFile falhou (ex.: >20MB legado) → tenta MTProto abaixo
+  }
+
+  // 3) MTProto: chunks via upload.getFile com Range real
+  const match = await findMtprotoEntryByMessageId(entry.messageId);
+  if (match) {
+    const total = match.size || entry.size || 0;
+    const want = range || { start: 0, end: total ? total - 1 : 0 };
+    if (total && want.start >= total) { fail(416); return; }
+    const outEnd = total ? Math.min(want.end, total - 1) : want.end;
+    const headers = { 'Content-Type': mime, 'Accept-Ranges': 'bytes' };
+    if (range) {
+      headers['Content-Range'] = `bytes ${want.start}-${outEnd}/${total}`;
+      headers['Content-Length'] = outEnd - want.start + 1;
+      res.writeHead(206, headers);
+    } else if (total) {
+      headers['Content-Length'] = total;
+      res.writeHead(200, headers);
+    } else {
+      res.writeHead(200, headers);
+    }
+    const CH = 512 * 1024;
+    for (let off = want.start; off <= outEnd; off += CH) {
+      const part = await mtproto.fetchMediaRange(match.id, off, Math.min(off + CH - 1, outEnd));
+      if (!part || !part.data || !part.data.length) { try { res.destroy(); } catch (_) {} return; }
+      if (!res.write(part.data)) await new Promise(r => res.once('drain', r));
+      if (res.destroyed) return;
+    }
+    res.end();
+    return;
+  }
+
+  fail(502, 'Fonte de stream indisponível');
+}
+
+function ensureCloudStreamServer() {
+  if (cloudStreamServer) return cloudStreamServer;
+  cloudStreamServer = http.createServer((req, res) => {
+    handleCloudStream(req, res).catch(() => { try { res.destroy(); } catch (_) {} });
+  });
+  cloudStreamServer.listen(0, '127.0.0.1');
+  return cloudStreamServer;
+}
+
+ipcMain.handle('telegram-stream-url', (_event, id) => {
+  const entry = getTelegramFiles().find(f => f.id === id);
+  if (!entry) return { success: false, message: 'Arquivo não encontrado' };
+  if (!STREAM_MIME[path.extname(entry.fileName || '').toLowerCase()]) {
+    return { success: false, message: 'Tipo não suportado pra reprodução' };
+  }
+  ensureCloudStreamServer();
+  const port = cloudStreamServer.address().port;
+  return { success: true, url: `http://127.0.0.1:${port}/f/${encodeURIComponent(entry.id)}` };
+});
+
 // Baixa uma entrada da nuvem direto pra um caminho de destino (sem diálogo).
 // Usado tanto pelo download unitário quanto pelo download em massa.
 // onProgress(loaded, total) é chamado ~4x/seg durante a gravação.
@@ -1641,35 +1855,29 @@ ipcMain.handle('telegram-toggle-favorite', (_event, { type, value }) => {
   return { success: true, favorited: idx === -1 };
 });
 
-// Preview: baixa o arquivo para temp e retorna o caminho local
+// Preview: baixa o arquivo para temp (streaming) e retorna o caminho local.
+// Usa o downloader completo — suporta arquivos fatiados, partes .partNNN
+// mescladas e o fallback MTProto para arquivos grandes legados.
 ipcMain.handle('telegram-preview-file', async (_event, id) => {
   const entry = getTelegramFiles().find(f => f.id === id);
   if (!entry) return { success: false, message: 'Arquivo não encontrado' };
-  if (!entry.fileId) return { success: false, message: 'Sem file_id (arquivo antigo)' };
   const bot = ensureTelegramBot();
   if (!bot) return { success: false, message: 'Bot não conectado' };
-  try {
-    const info = await bot.getFile(entry.fileId);
-    if (!info || !info.file_path) return { success: false, message: 'Arquivo indisponível' };
-    const res = await fetch(bot.fileDownloadUrl(info.file_path));
-    if (!res.ok || !res.body) return { success: false, message: `Falha no download (${res.status})` };
-    const ext = path.extname(entry.fileName) || '';
-    const tmp = path.join(os.tmpdir(), `tdpreview-${Date.now()}${ext}`);
-    const { Readable: PreviewReadable } = require('stream');
-    const ws = fs.createWriteStream(tmp);
-    try {
-      for await (const chunk of PreviewReadable.fromWeb(res.body)) {
-        if (!ws.write(chunk)) await new Promise(r => ws.once('drain', r));
-      }
-      await new Promise((res2, rej) => { ws.end(); ws.on('finish', res2); ws.on('error', rej); });
-    } catch (e2) {
-      try { ws.destroy(); fs.unlinkSync(tmp); } catch (e3) {}
-      throw e2;
-    }
-    return { success: true, path: tmp, name: entry.fileName, ext };
-  } catch (e) {
-    return { success: false, message: tgDownloadError(e) };
+  const ext = path.extname(entry.fileName) || '';
+  const tmp = path.join(os.tmpdir(), `tdpreview-${Date.now()}${ext}`);
+  const r = await downloadTelegramEntryTo(entry, bot, tmp, (loaded, total) => {
+    sendTelegramDownloadProgress({
+      fileName: entry.fileName, loaded, size: total || entry.size || 0,
+      percent: total ? Math.min(100, Math.floor((loaded / total) * 100)) : 0,
+      preview: true
+    });
+  });
+  if (!r.success) {
+    try { fs.unlinkSync(tmp); } catch (e) {}
+    return r;
   }
+  sendTelegramDownloadProgress({ fileName: entry.fileName, percent: 100, finished: true, preview: true, size: entry.size || 0 });
+  return { success: true, path: tmp, name: entry.fileName, ext };
 });
 
 ipcMain.handle('telegram-upload-path', async (_event, filePath) => {

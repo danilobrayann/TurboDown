@@ -262,6 +262,39 @@ async function downloadFile(id, destPath) {
   return downloadFileTo(id, destPath);
 }
 
+// ── Stream por range (reprodução direta na nuvem) ────────────────────────────
+// Lê um trecho [start, end] (bytes, inclusivo) da mídia de uma mensagem via
+// upload.getFile em chunks de 512KB. Retorna { data: Buffer, total, mime }.
+// Só documentos (vídeo/áudio/arquivo) — fotos usam downloadFileTo.
+const MT_CHUNK = 512 * 1024;
+async function fetchMediaRange(id, start, end) {
+  if (!cloudChat) return null;
+  const c = await ensureConnected();
+  const entity = await cloudEntity(c);
+  const numId = parseInt(String(id).replace(/^mt-/, ''), 10);
+  const msg = await c.getMessages(entity, { ids: numId });
+  const message = Array.isArray(msg) ? msg[0] : msg;
+  const doc = message && message.document;
+  if (!doc || doc.size == null) return null;
+  const location = new Api.InputDocumentFileLocation({
+    id: doc.id,
+    accessHash: doc.accessHash,
+    fileReference: doc.fileReference,
+    thumbSize: ''
+  });
+  const total = doc.size;
+  const out = [];
+  for (let off = start; off <= end; off += MT_CHUNK) {
+    const limit = Math.min(MT_CHUNK, end - off + 1);
+    const r = await c.invoke(new Api.upload.GetFile({ location, offset: off, limit }));
+    if (!r || r.className !== 'upload.file' || !r.bytes) return null;
+    const bytes = Buffer.from(r.bytes);
+    out.push(bytes);
+    if (bytes.length < limit) break;
+  }
+  return { data: Buffer.concat(out), total, mime: doc.mimeType || '' };
+}
+
 // ── Upload ───────────────────────────────────────────────────────────────────
 async function uploadFile(filePath, { caption = '', onProgress } = {}) {
   if (!cloudChat) return { success: false, message: 'Nenhum chat nuvem escolhido' };
@@ -408,6 +441,7 @@ module.exports = {
   getIndex,
   downloadFile,
   downloadFileTo,
+  fetchMediaRange,
   uploadFile,
   deleteFiles,
   setEntryFolder,

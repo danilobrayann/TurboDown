@@ -122,6 +122,7 @@ window.api = {
   telegramSetFolderColor: (path, color) => ipcRenderer.invoke('telegram-set-folder-color', { path, color }),
   telegramGetFolderColors: () => ipcRenderer.invoke('telegram-get-folder-colors'),
   telegramPreviewFile: (id) => ipcRenderer.invoke('telegram-preview-file', id),
+  telegramStreamUrl: (id) => ipcRenderer.invoke('telegram-stream-url', id),
   telegramGetFavorites: () => ipcRenderer.invoke('telegram-get-favorites'),
   telegramToggleFavorite: (type, value) => ipcRenderer.invoke('telegram-toggle-favorite', { type, value }),
   tdGetPathForFile: (f) => { try { return webUtils.getPathForFile(f); } catch (e) { return null; } },

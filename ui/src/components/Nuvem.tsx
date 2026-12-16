@@ -133,9 +133,10 @@ function StylePicker({ folderPath, currentIcon, onClose }: { folderPath: string;
 }
 
 // ── Preview de mídia (galeria / playlist com setas) ─────────────────────────
-function PreviewModal({ file, allFiles, onClose, onDownload }: {
+function PreviewModal({ file, allFiles, playlist, onClose, onDownload }: {
   file: TgFile
   allFiles: TgFile[]
+  playlist?: TgFile[] | null
   onClose: () => void
   onDownload: (f: TgFile) => void
 }) {
@@ -144,16 +145,19 @@ function PreviewModal({ file, allFiles, onClose, onDownload }: {
   const [idx, setIdx] = useState(-1)
   const [media, setMedia] = useState<{ kind: 'img' | 'aud' | 'vid' | null; url: string } | null>(null)
   const [error, setError] = useState('')
+  const [dlPct, setDlPct] = useState(0)
 
   useEffect(() => {
     const k = previewKindOf(cur.fileName)
     if (!k) { setSiblings([]); setIdx(-1); return }
-    const sibs = allFiles
-      .filter((x) => !x.trashDate && (x.folder || '') === (cur.folder || '') && previewKindOf(x.fileName) === k)
-      .sort((a, b) => (a.fileName || '').localeCompare(b.fileName || ''))
+    const sibs = (playlist && playlist.length
+      ? playlist.filter((x) => previewKindOf(x.fileName) === k)
+      : allFiles
+        .filter((x) => !x.trashDate && (x.folder || '') === (cur.folder || '') && previewKindOf(x.fileName) === k)
+    ).sort((a, b) => (a.fileName || '').localeCompare(b.fileName || ''))
     setSiblings(sibs)
     setIdx(sibs.findIndex((x) => x.id === cur.id))
-  }, [cur, allFiles])
+  }, [cur, allFiles, playlist])
 
   const nav = useCallback((dir: number) => {
     setIdx((i) => {
@@ -176,18 +180,31 @@ function PreviewModal({ file, allFiles, onClose, onDownload }: {
 
   useEffect(() => {
     let dead = false
-    setMedia(null); setError('')
-    api.telegramPreviewFile(cur.id).then((res: any) => {
+    setMedia(null); setError(''); setDlPct(0)
+    const kind0 = previewKindOf(cur.fileName)
+    const onProg = (d: any) => {
+      if (d && d.preview && d.fileName === cur.fileName && !d.finished && d.percent > 0) setDlPct(d.percent)
+    }
+    api.on?.('telegram-download-progress', onProg)
+    ;(async () => {
+      // Vídeo/áudio: tenta stream direto da nuvem (Range local, toca quase na hora)
+      if ((kind0 === 'vid' || kind0 === 'aud') && api.telegramStreamUrl) {
+        try {
+          const sr = await api.telegramStreamUrl(cur.id)
+          if (sr?.success && sr.url) { if (!dead) setMedia({ kind: kind0, url: sr.url }); return }
+        } catch {}
+      }
+      const res: any = await api.telegramPreviewFile(cur.id)
       if (dead) return
       if (!res || !res.success) { setError(res?.message || 'Não foi possível pré-visualizar.'); return }
       const ext = (res.ext || '').toLowerCase()
-      const k = previewKindOf(cur.fileName) ||
+      const k = kind0 || previewKindOf(cur.fileName) ||
         (AUD_EXT.includes(ext.replace('.', '')) ? 'aud' :
          VID_EXT.includes(ext.replace('.', '')) ? 'vid' :
          IMG_EXT.includes(ext.replace('.', '')) ? 'img' : null)
       setMedia({ kind: k, url: fileUrl(res.path) })
-    })
-    return () => { dead = true }
+    })().finally(() => api.off?.('telegram-download-progress', onProg))
+    return () => { dead = true; api.off?.('telegram-download-progress', onProg) }
   }, [cur])
 
   const multi = siblings.length > 1
@@ -200,7 +217,7 @@ function PreviewModal({ file, allFiles, onClose, onDownload }: {
           <button className={`tg-mv-nav ${multi ? '' : 'invisible'}`} onClick={() => nav(1)} title="Próximo">›</button>
         </div>
         <div className="tg-mv-body">
-          {!media && !error && <div className="tg-empty">Baixando da nuvem...</div>}
+          {!media && !error && <div className="tg-empty">Baixando da nuvem...{dlPct > 0 ? ` ${dlPct}%` : ''}</div>}
           {error && (
             <div className="tg-empty">
               {error}
@@ -239,7 +256,7 @@ export function Nuvem() {
   const [showConfig, setShowConfig] = useState(false)
   const [prompt, setPrompt] = useState<{ msg: string; def?: string; cb: (v: string | null) => void } | null>(null)
   const [styleFor, setStyleFor] = useState<string | null>(null)
-  const [preview, setPreview] = useState<TgFile | null>(null)
+  const [preview, setPreview] = useState<{ f: TgFile; list: TgFile[] | null } | null>(null)
   const [dropActive, setDropActive] = useState(false)
   const [uploadingFolder, setUploadingFolder] = useState(false)
   // Progresso do upload (eventos telegram-upload-event)
@@ -725,7 +742,7 @@ export function Nuvem() {
                     draggable={!inTrash}
                     onDragStart={(e) => { e.dataTransfer.setData('application/x-tg-file', f.id); e.dataTransfer.effectAllowed = 'move' }}
                     onClick={(e) => {
-                      if (kind && !(e.target as HTMLElement).closest('button, input, a, .tg-row-acts')) setPreview(f)
+                      if (kind && !(e.target as HTMLElement).closest('button, input, a, .tg-row-acts')) setPreview({ f, list: null })
                     }}>
                     {!inTrash && (
                       <input type="checkbox" className="tg-row-check" checked={isSel}
@@ -739,7 +756,7 @@ export function Nuvem() {
                     <span className="tg-file-icon">{fileEmoji(f.fileName)}</span>
                     <div className="tg-file-info">
                       <div className="tg-file-name" title={kind ? 'Clique para pré-visualizar' : undefined}
-                        onClick={(e) => { e.stopPropagation(); if (kind) setPreview(f) }}>{f.fileName}</div>
+                        onClick={(e) => { e.stopPropagation(); if (kind) setPreview({ f, list: null }) }}>{f.fileName}</div>
                       <div className="tg-file-meta">
                         {formatBytes(f.size || 0)} • {new Date(f.date || 0).toLocaleDateString('pt-BR')} • {srcLabel}{folderLabel}
                       </div>
@@ -755,7 +772,7 @@ export function Nuvem() {
                         </>
                       ) : (
                         <>
-                          {kind && <button className="tg-btn-ghost tg-xs" title="Pré-visualizar" onClick={(e) => { e.stopPropagation(); setPreview(f) }}>👁</button>}
+                          {kind && <button className="tg-btn-ghost tg-xs" title="Pré-visualizar" onClick={(e) => { e.stopPropagation(); setPreview({ f, list: null }) }}>👁</button>}
                           <button className="tg-btn-ghost tg-xs" title="Baixar da nuvem" onClick={(e) => { e.stopPropagation(); downloadFile(f) }}>⬇</button>
                           <button className="tg-btn-ghost tg-xs" title="Favoritar" onClick={async (e) => { e.stopPropagation(); await api.telegramToggleFavorite('file', f.id); load() }}>
                             {foldersMeta.favs.files.includes(f.id) ? '★' : '☆'}
@@ -788,6 +805,10 @@ export function Nuvem() {
       {selected.size > 0 && (
         <div className="tg-bulkbar">
           <span className="tg-bulk-count">{selected.size} selecionado(s)</span>
+          <button className="tg-btn-secondary tg-xs" onClick={() => {
+            const media = files.filter((f) => selected.has(f.id) && previewKindOf(f.fileName))
+            if (media.length) setPreview({ f: media[0], list: media })
+          }}>▶ Assistir</button>
           <button className="tg-btn-secondary tg-xs" onClick={bulkMove}>📁 Mover</button>
           <button className="tg-btn-secondary tg-xs" onClick={bulkTrash}>🗑 Lixeira</button>
           <button className="tg-btn-ghost tg-xs" onClick={() => setSelected(new Set())}><X size={11} /></button>
@@ -841,7 +862,7 @@ export function Nuvem() {
         onClose={() => { setStyleFor(null); load() }} />}
 
       {/* Preview de mídia */}
-      {preview && <PreviewModal file={preview} allFiles={files} onClose={() => setPreview(null)} onDownload={downloadFile} />}
+      {preview && <PreviewModal file={preview.f} playlist={preview.list} allFiles={files} onClose={() => setPreview(null)} onDownload={downloadFile} />}
     </div>
   )
 }

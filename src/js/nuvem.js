@@ -643,7 +643,7 @@ async function renderPdfPage(pdf, slot, zoom = 1) {
   await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
 }
 
-async function showTelegramPreview(f) {
+async function showTelegramPreview(f, customList = null) {
   const ov = document.createElement('div');
   ov.className = 'tg-preview-overlay';
   const box = document.createElement('div');
@@ -679,7 +679,11 @@ async function showTelegramPreview(f) {
   try {
     const all = await api.telegramGetFiles();
     kind = previewKindOf(f.fileName);
-    if (kind) {
+    if (customList && customList.length) {
+      // Playlist explícita (ex.: vários arquivos selecionados p/ assistir juntos)
+      siblings = customList.filter(x => previewKindOf(x.fileName) === kind);
+      idx = siblings.findIndex(x => x.id === f.id);
+    } else if (kind) {
       siblings = all
         .filter(x => !x.trashDate && (x.folder || '') === (f.folder || '') && previewKindOf(x.fileName) === kind)
         .sort((a, b) => (a.fileName || '').localeCompare(b.fileName || ''));
@@ -702,9 +706,29 @@ async function showTelegramPreview(f) {
   async function load(f2) {
     titleEl.textContent = f2.fileName;
     body.innerHTML = '<div class="maintenance-message">Baixando da nuvem...</div>';
-    const res = await api.telegramPreviewFile(f2.id);
+    const msgEl = body.firstElementChild;
+    // Vídeo/áudio: tenta reproduzir direto da nuvem (stream local c/ Range)
+    const kind0 = previewKindOf(f2.fileName);
+    let streamUrl = null;
+    if ((kind0 === 'vid' || kind0 === 'aud') && api.telegramStreamUrl) {
+      try {
+        const sr = await api.telegramStreamUrl(f2.id);
+        if (sr && sr.success && sr.url) streamUrl = sr.url;
+      } catch (e) {}
+    }
+    let res = null, mediaUrl = streamUrl, ext = '';
+    if (!streamUrl) {
+      const onProg = (d) => {
+        if (d && d.preview && d.fileName === f2.fileName && msgEl && d.percent > 0 && !d.finished) {
+          msgEl.textContent = `Baixando da nuvem... ${d.percent}%`;
+        }
+      };
+      api.on?.('telegram-download-progress', onProg);
+      res = await api.telegramPreviewFile(f2.id);
+      api.off?.('telegram-download-progress', onProg);
+    }
     body.replaceChildren();
-    if (!res || !res.success) {
+    if (!streamUrl && (!res || !res.success)) {
       body.innerHTML = `<div class="maintenance-message">${(res && res.message) || 'Não foi possível pré-visualizar.'}</div>`;
       const b = document.createElement('button');
       b.className = 'btn-primary tg-act-btn'; b.innerHTML = tgLucide('download', 'tg-lucide-btn') + ' Baixar';
@@ -713,12 +737,13 @@ async function showTelegramPreview(f) {
       updateNav();
       return;
     }
-    const ext = (res.ext || '').toLowerCase();
-    const k = previewKindOf(f2.fileName) ||
-      (['.mp3', '.m4a', '.ogg', '.opus', '.wav', '.flac', '.aac'].includes(ext) ? 'aud' :
-       ['.mp4', '.mkv', '.webm', '.mov', '.avi', '.m4v'].includes(ext) ? 'vid' :
-       ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.svg', '.avif'].includes(ext) ? 'img' : null);
-    const url = tgFileUrl(res.path);
+    if (res && res.path) mediaUrl = tgFileUrl(res.path);
+    if (res && res.ext) ext = res.ext;
+    const k = kind0 || previewKindOf(f2.fileName) ||
+      (['.mp3', '.m4a', '.ogg', '.opus', '.wav', '.flac', '.aac'].includes(ext.toLowerCase()) ? 'aud' :
+       ['.mp4', '.mkv', '.webm', '.mov', '.avi', '.m4v'].includes(ext.toLowerCase()) ? 'vid' :
+       ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.svg', '.avif'].includes(ext.toLowerCase()) ? 'img' : null);
+    const url = mediaUrl;
     if (k === 'aud') {
       const a = document.createElement('audio');
       a.controls = true; a.src = url; a.className = 'tg-mv-audio';
@@ -1186,6 +1211,14 @@ function updateTgBulkBar() {
     for (const id of [...tgSelected]) await api.telegramDeleteFile(id);
     tgSelected.clear(); renderTelegramFiles();
   };
+  const playBtn = document.createElement('button');
+  playBtn.className = 'btn-secondary btn-xs tg-act-btn'; playBtn.innerHTML = tgLucide('play', 'tg-lucide-btn') + ' Assistir';
+  playBtn.onclick = async () => {
+    const all = await api.telegramGetFiles();
+    const media = all.filter(f => tgSelected.has(f.id) && previewKindOf(f.fileName));
+    if (!media.length) { alert('Nenhum arquivo de mídia (vídeo/áudio/imagem) na seleção.'); return; }
+    showTelegramPreview(media[0], media).catch(err => alert('Erro: ' + (err && err.message || err)));
+  };
   const dlBtn = document.createElement('button');
   dlBtn.className = 'btn-secondary btn-xs tg-act-btn'; dlBtn.innerHTML = tgLucide('download', 'tg-lucide-btn') + ' Baixar';
   dlBtn.onclick = async () => {
@@ -1214,7 +1247,7 @@ function updateTgBulkBar() {
   const clrBtn = document.createElement('button');
   clrBtn.className = 'btn-ghost btn-xs tg-act-btn'; clrBtn.innerHTML = tgLucide('x', 'tg-lucide-btn'); clrBtn.title = 'Limpar seleção';
   clrBtn.onclick = () => { tgSelected.clear(); renderTelegramFiles(); };
-  bar.append(cnt, dlBtn, privBtn, mvBtn, delBtn, clrBtn);
+  bar.append(cnt, playBtn, dlBtn, privBtn, mvBtn, delBtn, clrBtn);
 }
 
 if (btnTelegramUploadFile) {

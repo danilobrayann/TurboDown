@@ -240,6 +240,7 @@ export interface Api {
   telegramSetFolderColor(path: string, color: string): Promise<any>
   telegramGetFolderColors(): Promise<Record<string, string>>
   telegramPreviewFile(id: string): Promise<any>
+  telegramStreamUrl(id: string): Promise<any>
   telegramGetFavorites(): Promise<any>
   telegramToggleFavorite(type: string, value: string): Promise<any>
   telegramUploadDropped(groups: any[], targetFolder?: string): Promise<any>

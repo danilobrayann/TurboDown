@@ -21,6 +21,41 @@ function clearNavTint() {
   }
   const urlBar = document.getElementById('url-bar');
   if (urlBar) urlBar.style.background = '';
+  clearYoutubeTint();
+}
+
+// Tinge o fundo da própria página do YouTube (dentro do webview): cor escura
+// derivada da capa no background + uma camada de tinta sutil sobre tudo.
+function applyYoutubeTint(sr, sg, sb) {
+  const wv = fpWv();
+  if (!wv || !wv.executeJavaScript) return;
+  const k = tintIntensity() / 60;
+  const dk = (v) => Math.round(v * 0.22);
+  const bg = `rgb(${dk(sr)},${dk(sg)},${dk(sb)})`;
+  const a = Math.min(0.16, 0.10 * k).toFixed(3);
+  wv.executeJavaScript(`(() => {
+    const bg = '${bg}';
+    let st = document.getElementById('td-yt-tint');
+    const css = 'html{background:' + bg + '!important}ytd-app,ytd-browse,#background{background-color:' + bg + '!important}';
+    if (!st) { st = document.createElement('style'); st.id = 'td-yt-tint'; document.documentElement.appendChild(st); }
+    st.textContent = css;
+    let ov = document.getElementById('td-yt-tint-ov');
+    if (!ov) {
+      ov = document.createElement('div'); ov.id = 'td-yt-tint-ov';
+      ov.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483000;transition:background .5s';
+      document.documentElement.appendChild(ov);
+    }
+    ov.style.background = 'rgba(${sr},${sg},${sb},${a})';
+  })()`, true).catch(() => {});
+}
+
+function clearYoutubeTint() {
+  const wv = fpWv();
+  if (!wv || !wv.executeJavaScript) return;
+  wv.executeJavaScript(`(() => {
+    document.getElementById('td-yt-tint')?.remove();
+    document.getElementById('td-yt-tint-ov')?.remove();
+  })()`, true).catch(() => {});
 }
 // Cor estável derivada da URL da capa — fallback quando a imagem não pode
 // ser lida via canvas (CORS) ou falha ao carregar.
@@ -72,6 +107,7 @@ function applyCoverTint(sr, sg, sb) {
     navTinted = true;
     urlBar.style.background = `linear-gradient(90deg, rgba(${sr},${sg},${sb},${Math.min(.6, .38 * k)}), rgba(${sr},${sg},${sb},${Math.min(.4, .22 * k)}) 60%, rgba(10,10,22,.35))`;
   }
+  if (fpPlayingNow !== false) applyYoutubeTint(sr, sg, sb);
 }
 
 function applyDominantColor(imgUrl) {
@@ -182,6 +218,11 @@ async function pollMusicMeta() {
 }
 setInterval(pollMusicMeta, 5000);
 pollMusicMeta();
+
+// O tinte injetado some em reload/navegação full do YouTube — reaplica
+fpWv()?.addEventListener?.('did-stop-loading', () => {
+  if (navTinted && lastTintRgb) applyYoutubeTint(lastTintRgb[0], lastTintRgb[1], lastTintRgb[2]);
+});
 
 // ── Player funcional: controla o <video> do YouTube ──
 let fpSrc = null; // 'yt' | null — fonte ativa (só YouTube agora)

@@ -503,6 +503,22 @@ function switchTab(tabId) {
     refreshGoogleAccountStatus();
     refreshTelegramCloud();
   }
+
+  // Webviews pesados só carregam na primeira visita à seção — cada <webview>
+  // é um processo Chromium inteiro; sem src eles ficam em about:blank.
+  if (tabId === 'social' && socialWebview && !socialWebview.dataset.loaded) {
+    socialWebview.dataset.loaded = '1';
+    const active = document.querySelector('.social-link.active');
+    if (active) loadSocialPage(active);
+  } else if (tabId === 'wallpapers' && wallpapersWebview && !wallpapersWebview.dataset.loaded) {
+    wallpapersWebview.dataset.loaded = '1';
+    wallpapersWebview.src = 'https://hdqwalls.com/';
+  } else if (tabId === 'gemini' && geminiWebview && !geminiWebview.dataset.loaded) {
+    geminiWebview.dataset.loaded = '1';
+    geminiWebview.src = 'https://gemini.google.com/app';
+  } else if (tabId === 'google' && googleTabs.size === 0) {
+    createGoogleTab(false);
+  }
 }
 
 document.querySelectorAll('.nav-item').forEach(item => {
@@ -3030,7 +3046,7 @@ if (socialWebview) {
 
 async function initializeGoogleBrowser() {
   applyGoogleShieldStatus(await api.getGoogleShieldStatus());
-  createGoogleTab(false);
+  // A primeira aba do Google só é criada ao abrir a seção (switchTab → 'google')
 }
 
 if (wallpapersWebview) {
@@ -3117,8 +3133,10 @@ document.addEventListener('keydown', (e) => {
       googleUrlInput.select();
     } else if (e.key === 't' || e.key === 'T') {
       e.preventDefault();
+      const hadGoogleTabs = googleTabs.size > 0;
       switchTab('google');
-      createGoogleTab(false);
+      // switchTab já cria a aba inicial se a seção nunca foi aberta
+      if (hadGoogleTabs) createGoogleTab(false);
       googleUrlInput.focus();
       googleUrlInput.select();
     } else if ((e.key === 'w' || e.key === 'W') && currentTab === 'google') {

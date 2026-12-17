@@ -47,9 +47,11 @@
     });
   }
 
-  // Poll 1s — só quando o card está visível (tem música) e a janela não está oculta
+  // Poll 1s — só quando o dashboard está visível, o card tem música e a
+  // janela não está oculta (cada tick executa JS dentro do webview)
   setInterval(async () => {
     if (document.hidden) return;
+    if (!dash.classList.contains('active')) return;
     if (!dnp || dnp.classList.contains('hidden')) return;
     const st = await exec(STATE_JS);
     if (!st) return;
@@ -65,7 +67,7 @@
   // ── Sparkline: downloads concluídos por dia (7 dias) ────────────────────
   const sparkEl = $('dash-spark');
   function renderSpark() {
-    if (!sparkEl || typeof loadHistory !== 'function') return;
+    if (!sparkEl || !dash.classList.contains('active') || typeof loadHistory !== 'function') return;
     const days = new Array(7).fill(0);
     const now = Date.now();
     const DAY = 86400000;
@@ -98,9 +100,17 @@
   if (orbA && orbB) {
     const pos = { x: innerWidth / 2, y: innerHeight / 3 };
     const cur = { x: pos.x, y: pos.y };
-    let raf = 0;
-    const onMove = (e) => { pos.x = e.clientX; pos.y = e.clientY; };
+    // rAF só roda enquanto o mouse se move sobre o dashboard — antes girava
+    // 60x/s o tempo todo, mesmo com a aba inativa.
+    let raf = 0, idleUntil = 0;
+    const onMove = (e) => {
+      pos.x = e.clientX; pos.y = e.clientY;
+      idleUntil = Date.now() + 500;
+      if (!raf && dash.classList.contains('active')) raf = requestAnimationFrame(loop);
+    };
     const loop = () => {
+      raf = 0;
+      if (!dash.classList.contains('active') || Date.now() >= idleUntil) return;
       cur.x += (pos.x - cur.x) * 0.04;
       cur.y += (pos.y - cur.y) * 0.04;
       const r = dash.getBoundingClientRect();
@@ -109,7 +119,6 @@
       raf = requestAnimationFrame(loop);
     };
     dash.addEventListener('mousemove', onMove);
-    raf = requestAnimationFrame(loop);
   }
 
   // ── Modo foco: esconde tudo menos o relógio ─────────────────────────────

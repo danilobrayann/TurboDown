@@ -19,6 +19,8 @@ function clearNavTint() {
     titlebar.style.background = '';
     titlebar.style.borderBottomColor = '';
   }
+  const urlBar = document.getElementById('url-bar');
+  if (urlBar) urlBar.style.background = '';
 }
 // Cor estável derivada da URL da capa — fallback quando a imagem não pode
 // ser lida via canvas (CORS) ou falha ao carregar.
@@ -63,6 +65,12 @@ function applyCoverTint(sr, sg, sb) {
     navTinted = true;
     titlebar.style.background = `linear-gradient(90deg, rgba(${sr},${sg},${sb},${Math.min(.75, .5 * k)}), rgba(${sr},${sg},${sb},${Math.min(.55, .3 * k)}) 55%, rgba(10,10,22,.45))`;
     titlebar.style.borderBottomColor = '';
+  }
+  // Barra de URL da página do YouTube também assume a cor da capa
+  const urlBar = document.getElementById('url-bar');
+  if (urlBar && fpPlayingNow !== false) {
+    navTinted = true;
+    urlBar.style.background = `linear-gradient(90deg, rgba(${sr},${sg},${sb},${Math.min(.6, .38 * k)}), rgba(${sr},${sg},${sb},${Math.min(.4, .22 * k)}) 60%, rgba(10,10,22,.35))`;
   }
 }
 
@@ -482,8 +490,13 @@ function syncDashHero() {
   const hero = document.querySelector('.dash-hero');
   if (hero) hero.style.background = on ? 'transparent' : '';
 }
+// Cadência adaptativa: 1s tocando, 3s idle, 5s com a janela oculta — o exec
+// no webview do YouTube é o poll mais caro do app.
+let fpNextRun = 0;
 setInterval(async () => {
-  if (document.hidden) return; // janela oculta/minimizada — não gasta IPC/CPU
+  const cadence = document.hidden ? 5000 : (fpPlayingNow ? 1000 : 3000);
+  if (Date.now() < fpNextRun) return;
+  fpNextRun = Date.now() + cadence;
   const bar = document.getElementById('fp-bar');
   if (!bar) return;
   const ytWv = document.getElementById('youtube-player');
@@ -495,16 +508,6 @@ setInterval(async () => {
   // impediria um novo cálculo).
   if (!fpPlayingNow) clearNavTint();
   else if (!navTinted && lastTintRgb) applyCoverTint(lastTintRgb[0], lastTintRgb[1], lastTintRgb[2]);
-  // Diagnóstico temporário (visível no DevTools)
-  if (!window.__fpDbg || Date.now() - window.__fpDbg > 15000) {
-    window.__fpDbg = Date.now();
-    console.log('[fp] yt:', st ? (st.paused ? 'paused' : 'playing') : 'null', '| src:', fpSrc);
-    ytWv?.executeJavaScript(
-      `({url: location.href.slice(0,80), vids: document.querySelectorAll('video').length, title: (document.title||'').slice(0,50)})`,
-      true
-    ).then(r => console.log('[fp:yt-raw]', JSON.stringify(r)))
-     .catch(e => console.log('[fp:yt-err]', String(e).slice(0,120)));
-  }
   document.getElementById('fp-reopen')?.classList.toggle('playing', fpPlayingNow);
   syncDashHero();
   if (!st) {

@@ -422,7 +422,7 @@ function registerTelegramCommands(bot) {
     try {
       if (entry.messageId) await bot.deleteMessage(msg.chat.id, entry.messageId);
     } catch (e) {}
-    store.set('telegramFiles', list.filter(f => f.id !== entry.id));
+    saveTelegramFiles(list.filter(f => f.id !== entry.id));
     bot.sendMessage(msg.chat.id, `🗑️ Removido: ${entry.fileName}`).catch(() => {});
   });
 }
@@ -447,7 +447,7 @@ function registerTelegramIndexRestore(bot) {
       const RESTORE_KEYS = ['telegramFiles', 'telegramFolders', 'telegramFolderIcons', 'telegramFolderColors', 'telegramFavorites', 'telegram.watchFolders'];
       let count = 0;
       for (const k of RESTORE_KEYS) {
-        if (data[k] !== undefined) { store.set(k, data[k]); count++; }
+        if (data[k] !== undefined) { setCloudKey(k, data[k]); count++; }
       }
       startTelegramWatcher();
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('telegram-files-changed');
@@ -536,14 +536,39 @@ function formatBytesTg(bytes) {
 }
 
 // ─── Telegram cloud index & management ───────────────────────────────────────
+// Índice da nuvem SEM limite de entradas. Cache em memória + escrita
+// debounced: sem isso cada mutação regravava o JSON inteiro no disco
+// (e uploads em massa fariam isso por arquivo).
+let tgFilesCache = null;
+let tgFilesSaveTimer = null;
 function getTelegramFiles() {
-  return store.get('telegramFiles') || [];
+  if (tgFilesCache === null) tgFilesCache = store.get('telegramFiles') || [];
+  return tgFilesCache;
+}
+function saveTelegramFiles(list) {
+  tgFilesCache = list;
+  if (tgFilesSaveTimer) return;
+  tgFilesSaveTimer = setTimeout(() => {
+    tgFilesSaveTimer = null;
+    try { store.set('telegramFiles', tgFilesCache); } catch {}
+  }, 800);
+}
+function flushTelegramFiles() {
+  if (tgFilesSaveTimer) { clearTimeout(tgFilesSaveTimer); tgFilesSaveTimer = null; }
+  if (tgFilesCache !== null) { try { store.set('telegramFiles', tgFilesCache); } catch {} }
+}
+app.on('will-quit', flushTelegramFiles);
+
+// Para chaves da nuvem em restore/import — telegramFiles passa pelo cache.
+function setCloudKey(k, v) {
+  if (k === 'telegramFiles') saveTelegramFiles(v);
+  else store.set(k, v);
 }
 
 function recordTelegramFile(entry) {
   const list = getTelegramFiles();
   list.unshift(entry);
-  store.set('telegramFiles', list.slice(0, 500));
+  saveTelegramFiles(list);
   // Backup automático do índice na nuvem a cada 25 arquivos
   telegramIndexBackupCounter++;
   if (telegramIndexBackupCounter >= 25) {
@@ -615,12 +640,12 @@ ipcMain.handle('telegram-get-files', () => {
   // Purga automática da lixeira após 30 dias
   const now = Date.now();
   const alive = list.filter(f => !f.trashDate || (now - f.trashDate) < TRASH_TTL);
-  if (alive.length !== list.length) store.set('telegramFiles', alive);
-  return alive.slice(0, 500);
+  if (alive.length !== list.length) saveTelegramFiles(alive);
+  return alive;
 });
 
 ipcMain.handle('telegram-clear-index', () => {
-  store.set('telegramFiles', []);
+  saveTelegramFiles([]);
   return true;
 });
 
@@ -644,7 +669,7 @@ async function backupTelegramIndex() {
       _app: 'TurboDown',
       _kind: 'cloud-index',
       _exportedAt: new Date().toISOString(),
-      telegramFiles: store.get('telegramFiles', []),
+      telegramFiles: getTelegramFiles(),
       telegramFolders: store.get('telegramFolders', []),
       telegramFolderIcons: store.get('telegramFolderIcons', {}),
       telegramFolderColors: store.get('telegramFolderColors', {}),
@@ -715,7 +740,7 @@ ipcMain.handle('telegram-restore-index-backup', (_e, { file } = {}) => {
     let count = 0;
     const restored = {};
     for (const k of INDEX_RESTORE_KEYS) {
-      if (data[k] !== undefined) { store.set(k, data[k]); restored[k] = Array.isArray(data[k]) ? data[k].length : Object.keys(data[k] || {}).length; count++; }
+      if (data[k] !== undefined) { setCloudKey(k, data[k]); restored[k] = Array.isArray(data[k]) ? data[k].length : Object.keys(data[k] || {}).length; count++; }
     }
     startTelegramWatcher();
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('telegram-files-changed');
@@ -756,7 +781,7 @@ ipcMain.handle('telegram-add-link', async (_e, { url, title, folder } = {}) => {
     } catch (e) { tgBackupLog(`add-link: falha ao enviar pro bot — ${e.message}`); }
   }
   list.push(entry);
-  store.set('telegramFiles', list.slice(-500));
+  saveTelegramFiles(list);
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('telegram-files-changed');
   return { success: true, entry, sentToCloud };
 });
@@ -1427,7 +1452,7 @@ ipcMain.handle('telegram-move-file', (_event, { id, folder }) => {
   const entry = list.find(f => f.id === id);
   if (!entry) return { success: false, message: 'Arquivo não encontrado' };
   entry.folder = String(folder || '').slice(0, 60);
-  store.set('telegramFiles', list);
+  saveTelegramFiles(list);
   return { success: true };
 });
 
@@ -1447,7 +1472,7 @@ ipcMain.handle('telegram-delete-folder', async (_event, folderName) => {
       } catch (err) {}
     }
   }
-  store.set('telegramFiles', list.filter(f => !match(f)));
+  saveTelegramFiles(list.filter(f => !match(f)));
   const folders = store.get('telegramFolders', []).filter(x => x !== folderName);
   store.set('telegramFolders', folders);
   return { success: true, removed: targets.length };
@@ -1463,7 +1488,7 @@ ipcMain.handle('telegram-rename-folder', (_event, { oldName, newName }) => {
     if (fo === oldName) f.folder = clean;
     else if (fo.startsWith(oldName + '/')) f.folder = clean + fo.slice(oldName.length);
   });
-  store.set('telegramFiles', list);
+  saveTelegramFiles(list);
   const folders = store.get('telegramFolders', []);
   const idx = folders.indexOf(oldName);
   if (idx !== -1) { folders[idx] = clean; store.set('telegramFolders', folders); }
@@ -1493,7 +1518,7 @@ function renameTelegramFolderPrefix(oldName, newName) {
     if (fo === oldName) f.folder = clean;
     else if (fo.startsWith(oldName + '/')) f.folder = clean + fo.slice(oldName.length);
   });
-  store.set('telegramFiles', list);
+  saveTelegramFiles(list);
   const folders = store.get('telegramFolders', []);
   const idx = folders.indexOf(oldName);
   if (idx !== -1) { folders[idx] = clean; store.set('telegramFolders', folders); }
@@ -1794,7 +1819,7 @@ ipcMain.handle('telegram-delete-file', async (_event, id) => {
   const entry = list.find(f => f.id === id);
   if (!entry) return { success: false, message: 'Arquivo não encontrado no índice' };
   entry.trashDate = Date.now();
-  store.set('telegramFiles', list);
+  saveTelegramFiles(list);
   return { success: true };
 });
 
@@ -1803,7 +1828,7 @@ ipcMain.handle('telegram-restore-file', async (_event, id) => {
   const entry = list.find(f => f.id === id);
   if (!entry) return { success: false, message: 'Arquivo não encontrado' };
   delete entry.trashDate;
-  store.set('telegramFiles', list);
+  saveTelegramFiles(list);
   return { success: true };
 });
 
@@ -1826,7 +1851,7 @@ ipcMain.handle('telegram-delete-forever', async (_event, id) => {
       }
     }
   }
-  store.set('telegramFiles', list.filter(f => f.id !== id));
+  saveTelegramFiles(list.filter(f => f.id !== id));
   return { success: true };
 });
 
@@ -1837,7 +1862,7 @@ ipcMain.handle('telegram-move-files', async (_event, { ids, folder }) => {
   const clean = String(folder || '').slice(0, 120);
   let moved = 0;
   list.forEach(f => { if (set.has(f.id)) { f.folder = clean; moved++; } });
-  store.set('telegramFiles', list);
+  saveTelegramFiles(list);
   return { success: true, moved };
 });
 
@@ -4162,7 +4187,7 @@ ipcMain.handle('export-settings', async () => {
 
   const data = {};
   for (const key of BACKUP_KEYS) {
-    const value = store.get(key);
+    const value = key === 'telegramFiles' ? getTelegramFiles() : store.get(key);
     if (value !== undefined) data[key] = value;
   }
   data._exportedAt = new Date().toISOString();
@@ -4188,7 +4213,7 @@ ipcMain.handle('import-settings', async () => {
   const applied = [];
   for (const key of BACKUP_KEYS) {
     if (data[key] !== undefined) {
-      store.set(key, data[key]);
+      setCloudKey(key, data[key]);
       applied.push(key);
     }
   }

@@ -36,7 +36,18 @@ function applyYoutubeTint(sr, sg, sb) {
   wv.executeJavaScript(`(() => {
     const bg = '${bg}';
     let st = document.getElementById('td-yt-tint');
-    const css = 'html{background:' + bg + '!important}ytd-app,ytd-browse,#background{background-color:' + bg + '!important}';
+    const css = 'html{color-scheme:dark;background:' + bg + '!important}' +
+      'body,ytd-app{color:#f1f1f1}' +
+      ':root{--yt-spec-text-primary:#f1f1f1!important;--yt-spec-text-secondary:#adadad!important;--yt-spec-text-disabled:#8a8a8a!important}' +
+      'ytd-app ytd-rich-item-renderer #video-title,' +
+      'ytd-watch-metadata yt-formatted-string,' +
+      'ytd-comment-thread-renderer #content-text,' +
+      'ytd-comment-view-model #content-text,' +
+      '#content-text,' +
+      'ytd-channel-name a,' +
+      'yt-chip-cloud-chip-renderer yt-chip-cloud-chip-renderer,' +
+      'h1,ytd-watch-metadata #title{color:#f1f1f1!important}' +
+      'ytd-app,#background,ytd-browse{background-color:' + bg + '!important}';
     if (!st) { st = document.createElement('style'); st.id = 'td-yt-tint'; document.documentElement.appendChild(st); }
     st.textContent = css;
     let ov = document.getElementById('td-yt-tint-ov');

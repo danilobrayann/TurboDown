@@ -812,6 +812,30 @@ function tgDlClear(key) {
   if (s[key]) { delete s[key]; store.set(TG_DL_STATES_KEY, s); }
 }
 
+// Limpeza única na abertura: expira estados de retomada/upload velhos (>7d)
+// e faz rotação dos logs de download (mantém os 30 mais recentes).
+const TG_STATE_TTL = 7 * 24 * 60 * 60 * 1000;
+function cleanupStaleAppState() {
+  try {
+    const now = Date.now();
+    const dl = tgDlStates();
+    let dlChanged = false;
+    for (const [k, v] of Object.entries(dl)) {
+      if (!v || now - (v.date || 0) > TG_STATE_TTL) { delete dl[k]; dlChanged = true; }
+    }
+    if (dlChanged) store.set(TG_DL_STATES_KEY, dl);
+    const up = store.get('tgUploadState');
+    if (up && up.date && now - up.date > TG_STATE_TTL) store.delete('tgUploadState');
+  } catch {}
+  try {
+    const dir = getLogsDir();
+    const files = fs.readdirSync(dir).filter(f => f.endsWith('.log'))
+      .map(f => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs }))
+      .sort((a, b) => b.t - a.t);
+    files.slice(30).forEach(x => { try { fs.unlinkSync(path.join(dir, x.f)); } catch {} });
+  } catch {}
+}
+
 // ── Fallback MTProto ─────────────────────────────────────────────────────────
 // Quando o Bot API falha (ex.: "file is too big" em arquivos antigos >20MB),
 // tenta baixar a mesma mensagem via Nuvem 2 — funciona se o usuário estiver
@@ -3013,6 +3037,9 @@ app.whenReady().then(() => {
 
   // Retoma upload interrompido ao fechar o app (continuidade)
   resumePendingTelegramUpload();
+
+  // Limpa estados órfãos e logs antigos
+  cleanupStaleAppState();
 
   // Modo anônimo: limpa cookies/dados do YouTube a cada abertura para
   // evitar que o Google acumule flags de "bot" na sessão persistente.

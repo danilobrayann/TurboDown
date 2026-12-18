@@ -569,7 +569,12 @@ const DISCORD_GENERIC_EXTRACT = `(() => {
   };
 })()`;
 
+let discordIdleSent = false;
 function sendDiscordState(state) {
+  // Evita IPC a cada 15s quando nada está tocando (estado já era "parado")
+  const idle = !state || !state.playing;
+  if (idle && discordIdleSent) return;
+  discordIdleSent = idle;
   api.setDiscordMusicState(state || { playing: false }).catch(() => {});
 }
 
@@ -1035,18 +1040,24 @@ const YT_AD_SKIP_JS = `(() => {
       document.querySelectorAll(skipSelectors).forEach(el => { try { el.click(); } catch(e){} });
     } catch(e) {}
   };
-  setInterval(() => {
+  // Adaptativo: 400ms só durante anúncio; 2s no resto do tempo (antes era
+  // 400ms fixo pra sempre, dentro do processo do YouTube).
+  const tickAdSkip = () => {
+    let adShowing = false;
     try {
       clickSkips();
       const player = document.getElementById('movie_player');
-      if (player && player.classList.contains('ad-showing')) {
+      adShowing = !!(player && player.classList.contains('ad-showing'));
+      if (adShowing) {
         const v = ${FP_SELS.video};
         if (v && isFinite(v.duration) && v.duration > 1 && v.currentTime < v.duration - 0.3) {
           v.currentTime = v.duration - 0.2;
         }
       }
     } catch(e) {}
-  }, 400);
+    setTimeout(tickAdSkip, adShowing ? 400 : 2000);
+  };
+  tickAdSkip();
   try {
     new MutationObserver(clickSkips).observe(document.documentElement, { childList: true, subtree: true });
   } catch(e) {}

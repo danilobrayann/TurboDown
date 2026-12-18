@@ -227,7 +227,7 @@ async function pollMusicMeta() {
     }));
   } catch (e) { /* webview ocupado */ }
 }
-setInterval(pollMusicMeta, 5000);
+setInterval(() => { if (!document.hidden) pollMusicMeta(); }, 5000);
 pollMusicMeta();
 
 // O tinte injetado some em reload/navegação full do YouTube — reaplica

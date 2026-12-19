@@ -659,11 +659,12 @@ async function showTelegramPreview(f, customList = null) {
     <div class="tg-mv-top">
       <button class="tg-mv-nav" data-dir="-1" title="Anterior">‹</button>
       <div class="tg-preview-title tg-mv-title"></div>
+      <button class="tg-mv-nav tg-mv-min hidden" data-min title="Minimizar player">🗕</button>
       <button class="tg-mv-nav" data-dir="1" title="Próximo">›</button>
     </div>
     <div class="tg-preview-body tg-mv-body"><div class="maintenance-message">Baixando da nuvem...</div></div>
     <div class="tg-mv-counter"></div>`;
-  const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
+  const close = () => { ov.remove(); if (floatEl) { floatEl.remove(); floatEl = null; } document.removeEventListener('keydown', onKey); };
   const onKey = (e) => {
     if (e.key === 'Escape') close();
     else if (e.key === 'ArrowLeft') nav(-1);
@@ -678,6 +679,43 @@ async function showTelegramPreview(f, customList = null) {
   const body = box.querySelector('.tg-mv-body');
   const counterEl = box.querySelector('.tg-mv-counter');
   const navBtns = [...box.querySelectorAll('.tg-mv-nav')];
+  const minBtn = box.querySelector('.tg-mv-min');
+
+  // ── Minimizar → mini-player flutuante (áudio/vídeo continuam tocando) ──
+  let mediaEl = null, minimized = false, floatEl = null, floatSlot = null;
+  function buildFloat() {
+    floatEl = document.createElement('div');
+    floatEl.className = 'tg-mv-float hidden';
+    floatEl.innerHTML = `
+      <div class="tg-mv-float-bar">
+        <span class="tg-mv-float-title" title="Restaurar"></span>
+        <button type="button" class="tg-mv-float-btn" data-f="restore" title="Restaurar player">⤢</button>
+        <button type="button" class="tg-mv-float-btn" data-f="close" title="Fechar">✕</button>
+      </div>
+      <div class="tg-mv-float-slot"></div>`;
+    floatEl.querySelector('[data-f="restore"]').addEventListener('click', restorePreview);
+    floatEl.querySelector('[data-f="close"]').addEventListener('click', () => { if (floatEl) { floatEl.remove(); floatEl = null; } close(); });
+    floatEl.querySelector('.tg-mv-float-title').addEventListener('click', restorePreview);
+    document.body.appendChild(floatEl);
+    floatSlot = floatEl.querySelector('.tg-mv-float-slot');
+  }
+  function restorePreview() {
+    if (!minimized || !floatEl) return;
+    minimized = false;
+    if (mediaEl) body.appendChild(mediaEl);
+    ov.classList.remove('tg-preview-hidden');
+    floatEl.classList.add('hidden');
+  }
+  function minimizePreview() {
+    if (!mediaEl || minimized) return;
+    if (!floatEl) buildFloat();
+    minimized = true;
+    floatEl.querySelector('.tg-mv-float-title').textContent = titleEl.textContent || '';
+    floatSlot.appendChild(mediaEl);
+    floatEl.classList.remove('hidden');
+    ov.classList.add('tg-preview-hidden');
+  }
+  minBtn.addEventListener('click', minimizePreview);
 
   // Lista de "irmãos" do mesmo tipo na mesma pasta (vira galeria/playlist)
   let siblings = [];
@@ -712,6 +750,7 @@ async function showTelegramPreview(f, customList = null) {
 
   async function load(f2) {
     titleEl.textContent = f2.fileName;
+    if (minimized && floatEl) floatEl.querySelector('.tg-mv-float-title').textContent = f2.fileName;
     body.innerHTML = '<div class="maintenance-message">Baixando da nuvem...</div>';
     box.style.setProperty('--mv-hue', tgHashHue(f2.fileName));
     const msgEl = body.firstElementChild;
@@ -736,6 +775,8 @@ async function showTelegramPreview(f, customList = null) {
       api.off?.('telegram-download-progress', onProg);
     }
     body.replaceChildren();
+    mediaEl?.remove();
+    mediaEl = null;
     if (!streamUrl && (!res || !res.success)) {
       body.innerHTML = `<div class="maintenance-message">${(res && res.message) || 'Não foi possível pré-visualizar.'}</div>`;
       const b = document.createElement('button');
@@ -752,6 +793,8 @@ async function showTelegramPreview(f, customList = null) {
        ['.mp4', '.mkv', '.webm', '.mov', '.avi', '.m4v'].includes(ext.toLowerCase()) ? 'vid' :
        ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.svg', '.avif'].includes(ext.toLowerCase()) ? 'img' : null);
     const url = mediaUrl;
+    const mount = minimized ? floatSlot : body;
+    minBtn.classList.toggle('hidden', !(k === 'aud' || k === 'vid'));
     if (k === 'aud') {
       // Player de música customizado: gradiente por faixa, equalizador
       // animado, seek bar e controles prev/play/next.
@@ -777,6 +820,10 @@ async function showTelegramPreview(f, customList = null) {
           <button type="button" class="tg-mv-audio-btn" data-a="prev" title="Anterior">⏮</button>
           <button type="button" class="tg-mv-audio-btn tg-mv-audio-play" data-a="play" title="Tocar/Pausar">▶</button>
           <button type="button" class="tg-mv-audio-btn" data-a="next" title="Próxima">⏭</button>
+          <span class="tg-mv-audio-vol">
+            <button type="button" class="tg-mv-audio-btn tg-mv-audio-mute" data-a="mute" title="Mudo">🔊</button>
+            <input type="range" class="tg-mv-audio-volr" min="0" max="100" value="100" step="1">
+          </span>
         </div>
         <audio src="" preload="metadata" playsinline></audio>`;
       const audio = wrap.querySelector('audio');
@@ -811,14 +858,116 @@ async function showTelegramPreview(f, customList = null) {
       playBtn.addEventListener('click', () => { audio.paused ? audio.play() : audio.pause(); });
       wrap.querySelector('[data-a="prev"]').addEventListener('click', () => nav(-1));
       wrap.querySelector('[data-a="next"]').addEventListener('click', () => nav(1));
+      const volR = wrap.querySelector('.tg-mv-audio-volr');
+      const muteBtn = wrap.querySelector('[data-a="mute"]');
+      volR.addEventListener('input', () => {
+        audio.volume = volR.value / 100;
+        audio.muted = volR.value === 0;
+        muteBtn.textContent = audio.muted ? '🔇' : '🔊';
+      });
+      muteBtn.addEventListener('click', () => {
+        audio.muted = !audio.muted;
+        muteBtn.textContent = audio.muted ? '🔇' : '🔊';
+        volR.value = audio.muted ? 0 : Math.round(audio.volume * 100);
+      });
       audio.addEventListener('ended', () => nav(1));
-      body.appendChild(wrap);
+      mount.appendChild(wrap);
+      mediaEl = wrap;
       audio.play().catch(() => {});
     } else if (k === 'vid') {
+      // Player de vídeo customizado: controles glass que aparecem/somem,
+      // play central, seek, volume e fullscreen — mesma identidade do áudio.
+      const wrap = document.createElement('div');
+      wrap.className = 'tg-mv-video-wrap';
       const v = document.createElement('video');
-      v.controls = true; v.src = url; v.className = 'tg-mv-video';
+      v.src = url; v.className = 'tg-mv-video'; v.playsInline = true;
       v.addEventListener('ended', () => nav(1));
-      body.appendChild(v);
+      wrap.appendChild(v);
+      wrap.insertAdjacentHTML('beforeend', `
+        <button type="button" class="tg-mv-vplay" title="Tocar/Pausar"><span>▶</span></button>
+        <div class="tg-mv-vbar">
+          <button type="button" class="tg-mv-vbtn" data-v="prev" title="Anterior">⏮</button>
+          <button type="button" class="tg-mv-vbtn tg-mv-vplaybtn" data-v="toggle" title="Tocar/Pausar">⏸</button>
+          <button type="button" class="tg-mv-vbtn" data-v="next" title="Próxima">⏭</button>
+          <span class="tg-mv-vtime"><b class="tg-mv-vcur">0:00</b><i>/</i><span class="tg-mv-vdur">0:00</span></span>
+          <input type="range" class="tg-mv-vseek" min="0" max="1000" value="0" step="1">
+          <div class="tg-mv-vvol">
+            <button type="button" class="tg-mv-vbtn tg-mv-vmute" data-v="mute" title="Mudo">🔊</button>
+            <input type="range" class="tg-mv-vvolr" min="0" max="100" value="100" step="1">
+          </div>
+          <button type="button" class="tg-mv-vbtn" data-v="full" title="Tela cheia">⛶</button>
+        </div>`);
+      const bar = wrap.querySelector('.tg-mv-vbar');
+      const bigPlay = wrap.querySelector('.tg-mv-vplay');
+      const bigPlaySpan = bigPlay.querySelector('span');
+      const playBtn = wrap.querySelector('[data-v="toggle"]');
+      const seek = wrap.querySelector('.tg-mv-vseek');
+      const curEl = wrap.querySelector('.tg-mv-vcur');
+      const durEl = wrap.querySelector('.tg-mv-vdur');
+      const volR = wrap.querySelector('.tg-mv-vvolr');
+      const muteBtn = wrap.querySelector('[data-v="mute"]');
+      const fmtT = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+      const syncUI = () => {
+        const playing = !v.paused && !v.ended;
+        const ic = playing ? '⏸' : '▶';
+        playBtn.textContent = ic;
+        bigPlaySpan.textContent = ic;
+        bigPlay.classList.toggle('hidden', playing);
+        wrap.classList.toggle('playing', playing);
+      };
+      v.addEventListener('play', syncUI);
+      v.addEventListener('pause', syncUI);
+      v.addEventListener('ended', syncUI);
+      v.addEventListener('loadedmetadata', () => { durEl.textContent = fmtT(v.duration); });
+      v.addEventListener('timeupdate', () => {
+        if (v.duration) {
+          const pct = Math.round((v.currentTime / v.duration) * 1000);
+          if (document.activeElement !== seek) { seek.value = pct; seek.style.setProperty('--fill', `${(pct / 10).toFixed(1)}%`); }
+          curEl.textContent = fmtT(v.currentTime);
+        }
+      });
+      seek.addEventListener('input', () => {
+        seek.style.setProperty('--fill', `${(seek.value / 10).toFixed(1)}%`);
+        if (v.duration) v.currentTime = (seek.value / 1000) * v.duration;
+      });
+      const toggle = () => { v.paused ? v.play() : v.pause(); };
+      playBtn.addEventListener('click', toggle);
+      bigPlay.addEventListener('click', toggle);
+      v.addEventListener('click', toggle);
+      v.addEventListener('dblclick', () => {
+        if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
+      });
+      wrap.querySelector('[data-v="prev"]').addEventListener('click', () => nav(-1));
+      wrap.querySelector('[data-v="next"]').addEventListener('click', () => nav(1));
+      wrap.querySelector('[data-v="full"]').addEventListener('click', () => {
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
+      });
+      // auto-hide da barra durante reprodução
+      let hideTimer = 0;
+      const poke = () => {
+        wrap.classList.add('ui-on');
+        clearTimeout(hideTimer);
+        if (!v.paused) hideTimer = setTimeout(() => wrap.classList.remove('ui-on'), 2600);
+      };
+      ['mousemove', 'mousedown', 'play', 'pause'].forEach(ev => wrap.addEventListener(ev, poke));
+      volR.addEventListener('input', () => {
+        v.volume = volR.value / 100;
+        v.muted = volR.value === 0;
+        muteBtn.textContent = v.muted || v.volume === 0 ? '🔇' : '🔊';
+      });
+      muteBtn.addEventListener('click', () => {
+        v.muted = !v.muted;
+        muteBtn.textContent = v.muted ? '🔇' : '🔊';
+        volR.value = v.muted ? 0 : Math.round(v.volume * 100);
+      });
+      v.addEventListener('volumechange', () => {
+        muteBtn.textContent = v.muted || v.volume === 0 ? '🔇' : '🔊';
+      });
+      mount.appendChild(wrap);
+      mediaEl = wrap;
+      syncUI();
+      v.play().catch(() => {});
     } else if (k === 'img') {
       const img = document.createElement('img');
       img.src = url; img.className = 'tg-mv-img'; img.alt = f2.fileName;

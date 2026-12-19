@@ -1997,12 +1997,20 @@ ipcMain.handle('telegram-pick-upload-folder', async (_event, targetFolder) => {
   };
   walk(dir);
   const folderName = String(targetFolder || '').trim() || path.basename(dir) || 'Enviados';
+  // Preserva subpastas: arquivo em dir/Aula 1/x.mp4 → nuvem "Pasta/Aula 1"
+  const toCloudFolder = (full) => {
+    const rel = path.relative(dir, path.dirname(full));
+    if (!rel) return folderName;
+    const sub = rel.split(path.sep).join('/');
+    return `${folderName}/${sub}`.slice(0, 200);
+  };
   let ok = 0, fail = 0;
   for (const f of files) {
     const st = fs.statSync(f);
     if (st.size > 20 * 1024 * 1024 * 1024) { fail++; continue; }
+    const cloudFolder = toCloudFolder(f);
     mainWindow?.webContents.send('telegram-upload-event', { type: 'start', fileName: path.basename(f), size: st.size });
-    const res = await uploadToTelegram(f, path.basename(f), detectTelegramMediaType(f), null, { source: 'manual', folder: folderName });
+    const res = await uploadToTelegram(f, path.basename(f), detectTelegramMediaType(f), null, { source: 'manual', folder: cloudFolder });
     if (res.success) {
       ok++;
       if (telegramDeleteAfterUpload) {
@@ -2064,8 +2072,10 @@ async function handleWatchedFile(full, rootFolder) {
     if (!st.isFile() || st.size === 0 || st.size > 20 * 1024 * 1024 * 1024) return;
     const bot = ensureTelegramBot();
     if (!bot || !telegramChatId) return;
-    // pasta virtual = nome da pasta vigiada
-    const cloudFolder = path.basename(rootFolder) || 'Pasta vigiada';
+    // pasta virtual = nome da pasta vigiada + subpastas relativas
+    const rootName = path.basename(rootFolder) || 'Pasta vigiada';
+    const relDir = path.relative(rootFolder, path.dirname(full));
+    const cloudFolder = (relDir ? `${rootName}/${relDir.split(path.sep).join('/')}` : rootName).slice(0, 200);
     mainWindow?.webContents.send('telegram-upload-event', { type: 'start', fileName: path.basename(full), size: st.size, source: 'watch' });
     const res = await uploadToTelegram(full, path.basename(full), detectTelegramMediaType(full), null, { source: 'watch', folder: cloudFolder });
     mainWindow?.webContents.send('telegram-upload-event', {

@@ -664,7 +664,39 @@ async function showTelegramPreview(f, customList = null) {
     </div>
     <div class="tg-preview-body tg-mv-body"><div class="maintenance-message">Baixando da nuvem...</div></div>
     <div class="tg-mv-counter"></div>`;
-  const close = () => { ov.remove(); if (floatEl) { floatEl.remove(); floatEl = null; } document.removeEventListener('keydown', onKey); };
+  const close = () => {
+    try {
+      ['play', 'pause', 'previoustrack', 'nexttrack', 'seekbackward', 'seekforward']
+        .forEach(a => navigator.mediaSession.setActionHandler(a, null));
+      navigator.mediaSession.metadata = null;
+    } catch (e) {}
+    ov.remove();
+    if (floatEl) { floatEl.remove(); floatEl = null; }
+    document.removeEventListener('keydown', onKey);
+  };
+
+  // Teclas de mídia do SO/teclado (play/pause, ⏮ ⏭, ±10s) funcionam com o
+  // app em foco em qualquer lugar — o preview vira a "mídia atual".
+  function bindMediaSession(el, f2) {
+    try {
+      if (!navigator.mediaSession) return;
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: (f2.fileName || '').replace(/\.[a-z0-9]+$/i, ''),
+        artist: (f2.folder || '').split('/').filter(Boolean).pop() || 'TurboDown Cloud',
+        album: 'Nuvem TurboDown'
+      });
+      navigator.mediaSession.setActionHandler('play', () => el.play());
+      navigator.mediaSession.setActionHandler('pause', () => el.pause());
+      navigator.mediaSession.setActionHandler('previoustrack', () => nav(-1));
+      navigator.mediaSession.setActionHandler('nexttrack', () => nav(1));
+      navigator.mediaSession.setActionHandler('seekbackward', (d) => {
+        el.currentTime = Math.max(0, el.currentTime - (d && d.seekOffset || 10));
+      });
+      navigator.mediaSession.setActionHandler('seekforward', (d) => {
+        el.currentTime = Math.min(el.duration || 0, el.currentTime + (d && d.seekOffset || 10));
+      });
+    } catch (e) {}
+  }
   const onKey = (e) => {
     if (e.key === 'Escape') close();
     else if (e.key === 'ArrowLeft') nav(-1);
@@ -875,6 +907,7 @@ async function showTelegramPreview(f, customList = null) {
       audio.addEventListener('ended', () => nav(1));
       mount.appendChild(wrap);
       mediaEl = wrap;
+      bindMediaSession(audio, f2);
       audio.play().catch(() => {});
     } else if (k === 'vid') {
       // Player de vídeo customizado: controles glass que aparecem/somem,
@@ -968,6 +1001,7 @@ async function showTelegramPreview(f, customList = null) {
       });
       mount.appendChild(wrap);
       mediaEl = wrap;
+      bindMediaSession(v, f2);
       syncUI();
       v.play().catch(() => {});
     } else if (k === 'img') {

@@ -820,6 +820,7 @@ async function showTelegramPreview(f, customList = null) {
           <button type="button" class="tg-mv-audio-btn" data-a="prev" title="Anterior">⏮</button>
           <button type="button" class="tg-mv-audio-btn tg-mv-audio-play" data-a="play" title="Tocar/Pausar">▶</button>
           <button type="button" class="tg-mv-audio-btn" data-a="next" title="Próxima">⏭</button>
+          <button type="button" class="tg-mv-audio-btn tg-mv-audio-min" data-a="min" title="Minimizar">🗕</button>
           <span class="tg-mv-audio-vol">
             <button type="button" class="tg-mv-audio-btn tg-mv-audio-mute" data-a="mute" title="Mudo">🔊</button>
             <input type="range" class="tg-mv-audio-volr" min="0" max="100" value="100" step="1">
@@ -858,6 +859,7 @@ async function showTelegramPreview(f, customList = null) {
       playBtn.addEventListener('click', () => { audio.paused ? audio.play() : audio.pause(); });
       wrap.querySelector('[data-a="prev"]').addEventListener('click', () => nav(-1));
       wrap.querySelector('[data-a="next"]').addEventListener('click', () => nav(1));
+      wrap.querySelector('[data-a="min"]').addEventListener('click', minimizePreview);
       const volR = wrap.querySelector('.tg-mv-audio-volr');
       const muteBtn = wrap.querySelector('[data-a="mute"]');
       volR.addEventListener('input', () => {

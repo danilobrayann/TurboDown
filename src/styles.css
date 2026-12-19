@@ -4791,6 +4791,8 @@ body.transparent-mode .nav {
 /* ===== Ícones SVG por tipo de arquivo ===== */
 .telegram-file-icon { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex-shrink: 0; }
 .telegram-file-icon svg { width: 26px; height: 26px; }
+.tg-row-cover { width: 30px; height: 30px; border-radius: 8px; object-fit: cover; display: block; }
+.tg-show-more { display: block; margin: 10px auto; padding: 8px 22px; }
 .tg-ico-aud { color: #34d399; }
 .tg-ico-vid { color: #fb7185; }
 .tg-ico-img { color: #38bdf8; }

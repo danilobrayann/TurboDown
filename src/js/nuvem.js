@@ -733,9 +733,18 @@ async function showTelegramPreview(f, customList = null) {
     } catch (e) {}
   }
   const onKey = (e) => {
+    const m = ov.querySelector('video, audio');
+    const onControl = e.target instanceof Element && !!e.target.closest('input, select, textarea, button');
     if (e.key === 'Escape') close();
     else if (e.key === 'ArrowLeft') nav(-1);
     else if (e.key === 'ArrowRight') nav(1);
+    else if (m && !onControl) {
+      if (e.key === ' ') { e.preventDefault(); m.paused ? m.play() : m.pause(); }
+      else if (e.key === ',') m.currentTime = Math.max(0, m.currentTime - 5);
+      else if (e.key === '.') m.currentTime = Math.min(m.duration || m.currentTime + 5, m.currentTime + 5);
+      else if (e.key === 'ArrowUp') { e.preventDefault(); m.volume = Math.min(1, (m.volume || 0) + .05); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); m.volume = Math.max(0, (m.volume || 0) - .05); }
+    }
   };
   ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
   document.addEventListener('keydown', onKey);
@@ -940,16 +949,25 @@ async function showTelegramPreview(f, customList = null) {
         volR.value = audio.muted ? 0 : Math.round(audio.volume * 100);
       });
       audio.addEventListener('ended', () => nav(1));
+      tgWireResume(audio, f2.id);
       mount.appendChild(wrap);
       mediaEl = wrap;
       bindMediaSession(audio, f2);
       // Capa embutida no arquivo (ID3) — se achar, o disco mostra a arte
       const coverImg = wrap.querySelector('.tg-mv-audio-cover');
-      tgFetchCoverArt(url).then((u) => {
+      tgFetchCoverArt(url).then(async (u) => {
         if (!u || !coverImg.isConnected) return;
         coverImg.src = u;
         coverImg.classList.add('show');
         wrap.classList.add('has-cover');
+        // Salva miniatura 96px pro grid da nuvem
+        try {
+          const bmp = await createImageBitmap(await (await fetch(u)).blob());
+          const c = document.createElement('canvas');
+          c.width = 96; c.height = 96;
+          c.getContext('2d').drawImage(bmp, 0, 0, 96, 96);
+          tgSaveCover(f2.id, c.toDataURL('image/jpeg', .65));
+        } catch (e) {}
       });
       audio.play().catch(() => {});
     } else if (k === 'vid') {
@@ -961,7 +979,44 @@ async function showTelegramPreview(f, customList = null) {
       v.src = url; v.className = 'tg-mv-video'; v.playsInline = true;
       v.preload = 'auto';
       v.addEventListener('ended', () => nav(1));
+      tgWireResume(v, f2.id);
       wrap.appendChild(v);
+      // Legendas: procura .srt/.vtt/.ass irmão na mesma pasta e injeta <track>
+      (async () => {
+        try {
+          const stem = (f2.fileName || '').replace(/\.[a-z0-9]+$/i, '').toLowerCase();
+          const sub = (tgLastFiles || []).find(x => !x.trashDate && (x.folder || '') === (f2.folder || '')
+            && /\.(srt|vtt|ass)$/i.test(x.fileName || '')
+            && (x.fileName || '').replace(/\.[a-z0-9]+$/i, '').toLowerCase() === stem);
+          if (!sub) return;
+          const sr = await api.telegramStreamUrl(sub.id);
+          if (!sr?.success || !sr.url) return;
+          const txt = await (await fetch(sr.url)).text();
+          const vtt = /\.srt$/i.test(sub.fileName || '') ? tgSrtToVtt(txt) : txt;
+          const track = document.createElement('track');
+          track.kind = 'subtitles'; track.label = 'Legendas'; track.srclang = 'pt'; track.default = true;
+          track.src = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
+          v.appendChild(track);
+        } catch (e) {}
+      })();
+      // Pôster: captura o 1º frame como fundo enquanto bufferiza
+      let posterDone = false;
+      v.addEventListener('loadeddata', () => { try { if (v.currentTime < 1) v.currentTime = 1; } catch (e) {} });
+      v.addEventListener('seeked', () => {
+        if (posterDone) return;
+        try {
+          const c = document.createElement('canvas');
+          c.width = 320;
+          c.height = Math.max(1, Math.round(320 * (v.videoHeight || 180) / (v.videoWidth || 320)));
+          c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+          const u2 = c.toDataURL('image/jpeg', .7);
+          v.poster = u2;
+          wrap.style.backgroundImage = `url(${u2})`;
+          wrap.style.backgroundSize = 'cover';
+          wrap.style.backgroundPosition = 'center';
+          posterDone = true;
+        } catch (e) {}
+      });
       wrap.insertAdjacentHTML('beforeend', `
         <button type="button" class="tg-mv-vplay" title="Tocar/Pausar"><span>▶</span></button>
         <div class="tg-mv-vbar">
@@ -1076,6 +1131,39 @@ async function showTelegramPreview(f, customList = null) {
 
   updateNav();
   await load(f);
+}
+
+// Paginação da lista (índice ilimitado — renderiza em lotes)
+let tgShown = 200;
+// Miniaturas de capa dos áudios, salvas localmente por id do arquivo
+function tgCoversMap() { try { return JSON.parse(localStorage.getItem('td-cloud-covers') || '{}'); } catch (e) { return {}; } }
+function tgSaveCover(fileId, dataUrl) {
+  try {
+    const m = tgCoversMap();
+    m[fileId] = dataUrl;
+    const keys = Object.keys(m);
+    if (keys.length > 150) { for (let i = 0; i < keys.length - 150; i++) delete m[keys[i]]; }
+    localStorage.setItem('td-cloud-covers', JSON.stringify(m));
+  } catch (e) {}
+}
+function tgSrtToVtt(s) {
+  return 'WEBVTT\n\n' + String(s || '')
+    .replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2')
+    .replace(/(\d{1,2}:\d{2}),(\d{3})/g, '$1:$2.$3');
+}
+// Retoma posição salva por arquivo (localStorage)
+function tgWireResume(el, fileId) {
+  const key = 'td-cloud-pos-' + fileId;
+  let last = 0;
+  el.addEventListener('loadedmetadata', () => {
+    const p = +(localStorage.getItem(key) || 0);
+    if (p > 5 && (!el.duration || p < el.duration - 15)) el.currentTime = p;
+  });
+  el.addEventListener('timeupdate', () => {
+    const now = Date.now();
+    if (now - last > 5000) { last = now; try { localStorage.setItem(key, String(el.currentTime | 0)); } catch (e) {} }
+  });
+  el.addEventListener('ended', () => { try { localStorage.removeItem(key); } catch (e) {} });
 }
 
 async function renderTelegramFiles() {
@@ -1345,9 +1433,10 @@ async function renderTelegramFiles() {
       head.append(allCb, lbl);
       telegramFilesList.appendChild(head);
     }
-    let totalSize = 0;
-    files.forEach(f => {
-      totalSize += f.size || 0;
+    const totalSize = files.reduce((a, f) => a + (f.size || 0), 0);
+    const covers = tgCoversMap();
+    const visibleFiles = files.slice(0, tgShown);
+    visibleFiles.forEach(f => {
       const row = document.createElement('div');
       row.className = 'telegram-file-row' + (tgSelected.has(f.id) ? ' selected' : '');
       row.draggable = tgView !== 'trash';
@@ -1373,6 +1462,10 @@ async function renderTelegramFiles() {
       const fi = f.isLink ? { icon: 'link-2', cls: 'lnk' } : telegramFileIconSvg(f.fileName);
       icon.classList.add('tg-ico-' + fi.cls);
       icon.innerHTML = tgLucide(fi.icon);
+      if (!f.isLink && previewKindOf(f.fileName) === 'aud') {
+        const cov = covers[f.id] || covers[f.fileId];
+        if (cov) { icon.innerHTML = ''; const im = document.createElement('img'); im.className = 'tg-row-cover'; im.src = cov; im.alt = ''; icon.appendChild(im); }
+      }
       const info = document.createElement('div');
       info.className = 'telegram-file-info';
       const name = document.createElement('div');
@@ -1446,6 +1539,13 @@ async function renderTelegramFiles() {
       row.append(icon, info, acts);
       telegramFilesList.appendChild(row);
     });
+    if (files.length > tgShown) {
+      const more = document.createElement('button');
+      more.className = 'btn-ghost tg-show-more';
+      more.textContent = `Mostrar mais (${files.length - tgShown} restantes)`;
+      more.addEventListener('click', () => { tgShown += 200; renderTelegramFiles(); });
+      telegramFilesList.appendChild(more);
+    }
     telegramCloudLabel.textContent = `${files.length} arquivo(s) • ${formatBytes(totalSize)} ${tgView === 'trash' ? 'na lixeira' : 'na nuvem'}`;
     tgLastFiles = files;
     // Armazenamento real usado na nuvem — com breakdown por pasta e maiores arquivos
@@ -1654,12 +1754,22 @@ if (nuvemWrap && api.telegramUploadDropped) {
 const tgSearch = document.getElementById('tg-search');
 const tgSort = document.getElementById('tg-sort');
 const btnTelegramClearIndex = document.getElementById('btn-telegram-clear-index');
-if (tgSearch) tgSearch.addEventListener('input', renderTelegramFiles);
-if (tgSort) tgSort.addEventListener('change', renderTelegramFiles);
+if (tgSearch) tgSearch.addEventListener('input', () => { tgShown = 200; clearTimeout(tgSearch._t); tgSearch._t = setTimeout(renderTelegramFiles, 250); });
+if (tgSort) tgSort.addEventListener('change', () => { tgShown = 200; renderTelegramFiles(); });
 const tgType = document.getElementById('tg-type');
-if (tgType) tgType.addEventListener('change', () => { tgTypeFilter = tgType.value; renderTelegramFiles(); });
+if (tgType) tgType.addEventListener('change', () => { tgTypeFilter = tgType.value; tgShown = 200; renderTelegramFiles(); });
 const tgDate = document.getElementById('tg-date');
-if (tgDate) tgDate.addEventListener('change', () => { tgDateFilter = parseInt(tgDate.value, 10) || 0; renderTelegramFiles(); });
+if (tgDate) tgDate.addEventListener('change', () => { tgDateFilter = parseInt(tgDate.value, 10) || 0; tgShown = 200; renderTelegramFiles(); });
+const btnTelegramRebuildIndex = document.getElementById('btn-telegram-rebuild-index');
+if (btnTelegramRebuildIndex) btnTelegramRebuildIndex.addEventListener('click', async () => {
+  btnTelegramRebuildIndex.disabled = true;
+  try {
+    const r = await api.telegramRebuildIndex();
+    if (!r?.success) alert(r?.message || 'Falha ao reconstruir índice');
+    else alert(r.added ? `${r.added} arquivo(s) recuperado(s) de ${r.scanned} varridos` : 'Índice já está completo — nada a recuperar');
+    tgShown = 200; renderTelegramFiles();
+  } finally { btnTelegramRebuildIndex.disabled = false; }
+});
 if (btnTelegramClearIndex) {
   btnTelegramClearIndex.addEventListener('click', async () => {
     if (!confirm('Limpar o índice local? Os arquivos continuam no Telegram, mas saem desta lista.')) return;

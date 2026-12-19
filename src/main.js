@@ -996,6 +996,7 @@ async function fetchCloudPartBuffer(seg) {
 }
 
 async function handleCloudStream(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*'); // fetch() do renderer (capa/legendas)
   const u = new URL(req.url, 'http://127.0.0.1');
   const m = u.pathname.match(/^\/f\/(.+)$/);
   if (!m) { res.writeHead(404); res.end(); return; }
@@ -1919,6 +1920,37 @@ ipcMain.handle('telegram-toggle-favorite', (_event, { type, value }) => {
 // Preview: baixa o arquivo para temp (streaming) e retorna o caminho local.
 // Usa o downloader completo — suporta arquivos fatiados, partes .partNNN
 // mescladas e o fallback MTProto para arquivos grandes legados.
+// Reconstrói o índice da Nuvem 1 varrendo o histórico do grupo via MTProto:
+// entradas que existem no Telegram mas faltam no índice local são recriadas
+// (recupera arquivos perdidos pelo antigo limite de 500).
+ipcMain.handle('telegram-rebuild-index', async () => {
+  try {
+    const idx = await mtproto.getIndex(true);
+    if (!idx || !idx.success || !Array.isArray(idx.files)) {
+      return { success: false, message: (idx && idx.message) || 'Nuvem 2 não está conectada — entre nela primeiro' };
+    }
+    const list = getTelegramFiles();
+    const known = new Set(list.map(f => Number(f.messageId)).filter(Boolean));
+    let added = 0;
+    for (const e of idx.files) {
+      const mid = Number(e.messageId);
+      if (!mid || known.has(mid)) continue;
+      list.unshift({
+        ...e,
+        id: `mt-${mid}`,
+        folder: '',
+        source: 'rebuild'
+      });
+      known.add(mid);
+      added++;
+    }
+    if (added) { saveTelegramFiles(list); if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('telegram-files-changed'); }
+    return { success: true, added, scanned: idx.files.length };
+  } catch (e) {
+    return { success: false, message: e.message };
+  }
+});
+
 ipcMain.handle('telegram-preview-file', async (_event, id) => {
   const entry = getTelegramFiles().find(f => f.id === id);
   if (!entry) return { success: false, message: 'Arquivo não encontrado' };

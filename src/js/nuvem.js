@@ -643,6 +643,13 @@ async function renderPdfPage(pdf, slot, zoom = 1) {
   await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
 }
 
+// Matiz HSL estável a partir do nome do arquivo — cada faixa ganha sua cor
+function tgHashHue(seed) {
+  let h = 0;
+  for (let i = 0; i < (seed || '').length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return h % 360;
+}
+
 async function showTelegramPreview(f, customList = null) {
   const ov = document.createElement('div');
   ov.className = 'tg-preview-overlay';
@@ -706,6 +713,7 @@ async function showTelegramPreview(f, customList = null) {
   async function load(f2) {
     titleEl.textContent = f2.fileName;
     body.innerHTML = '<div class="maintenance-message">Baixando da nuvem...</div>';
+    box.style.setProperty('--mv-hue', tgHashHue(f2.fileName));
     const msgEl = body.firstElementChild;
     // Vídeo/áudio: tenta reproduzir direto da nuvem (stream local c/ Range)
     const kind0 = previewKindOf(f2.fileName);
@@ -745,10 +753,67 @@ async function showTelegramPreview(f, customList = null) {
        ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.svg', '.avif'].includes(ext.toLowerCase()) ? 'img' : null);
     const url = mediaUrl;
     if (k === 'aud') {
-      const a = document.createElement('audio');
-      a.controls = true; a.src = url; a.className = 'tg-mv-audio';
-      a.addEventListener('ended', () => nav(1));
-      body.appendChild(a);
+      // Player de música customizado: gradiente por faixa, equalizador
+      // animado, seek bar e controles prev/play/next.
+      const wrap = document.createElement('div');
+      wrap.className = 'tg-mv-audio-wrap';
+      const base = (f2.fileName || 'Faixa').replace(/\.[a-z0-9]+$/i, '');
+      const artist = (f2.folder || '').split('/').filter(Boolean).pop() || '';
+      wrap.innerHTML = `
+        <div class="tg-mv-audio-hero">
+          <div class="tg-mv-audio-disc"><span class="tg-mv-audio-note">♪</span></div>
+          <div class="tg-mv-audio-meta">
+            <div class="tg-mv-audio-name" title="${base.replace(/"/g, '&quot;')}">${base}</div>
+            <div class="tg-mv-audio-artist">${artist || 'TurboDown Cloud'}</div>
+            <div class="tg-mv-audio-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+        <div class="tg-mv-audio-progress">
+          <span class="tg-mv-audio-cur">0:00</span>
+          <input type="range" class="tg-mv-audio-seek" min="0" max="1000" value="0" step="1">
+          <span class="tg-mv-audio-dur">0:00</span>
+        </div>
+        <div class="tg-mv-audio-controls">
+          <button type="button" class="tg-mv-audio-btn" data-a="prev" title="Anterior">⏮</button>
+          <button type="button" class="tg-mv-audio-btn tg-mv-audio-play" data-a="play" title="Tocar/Pausar">▶</button>
+          <button type="button" class="tg-mv-audio-btn" data-a="next" title="Próxima">⏭</button>
+        </div>
+        <audio src="" preload="metadata" playsinline></audio>`;
+      const audio = wrap.querySelector('audio');
+      audio.src = url;
+      const seek = wrap.querySelector('.tg-mv-audio-seek');
+      const curEl = wrap.querySelector('.tg-mv-audio-cur');
+      const durEl = wrap.querySelector('.tg-mv-audio-dur');
+      const playBtn = wrap.querySelector('[data-a="play"]');
+      const fmtT = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+      const syncPlay = () => {
+        const playing = !audio.paused && !audio.ended;
+        wrap.classList.toggle('playing', playing);
+        playBtn.textContent = playing ? '⏸' : '▶';
+        playBtn.title = playing ? 'Pausar' : 'Tocar';
+      };
+      audio.addEventListener('play', syncPlay);
+      audio.addEventListener('pause', syncPlay);
+      audio.addEventListener('ended', syncPlay);
+      audio.addEventListener('loadedmetadata', () => { durEl.textContent = fmtT(audio.duration); });
+      audio.addEventListener('timeupdate', () => {
+        if (audio.duration) {
+          const pct = Math.round((audio.currentTime / audio.duration) * 1000);
+          seek.value = pct;
+          seek.style.setProperty('--fill', `${(pct / 10).toFixed(1)}%`);
+          curEl.textContent = fmtT(audio.currentTime);
+        }
+      });
+      seek.addEventListener('input', () => {
+        seek.style.setProperty('--fill', `${(seek.value / 10).toFixed(1)}%`);
+        if (audio.duration) audio.currentTime = (seek.value / 1000) * audio.duration;
+      });
+      playBtn.addEventListener('click', () => { audio.paused ? audio.play() : audio.pause(); });
+      wrap.querySelector('[data-a="prev"]').addEventListener('click', () => nav(-1));
+      wrap.querySelector('[data-a="next"]').addEventListener('click', () => nav(1));
+      audio.addEventListener('ended', () => nav(1));
+      body.appendChild(wrap);
+      audio.play().catch(() => {});
     } else if (k === 'vid') {
       const v = document.createElement('video');
       v.controls = true; v.src = url; v.className = 'tg-mv-video';

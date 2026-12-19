@@ -990,20 +990,21 @@
               <span class="dash-bubble-eq" id="dash-bubble-eq"><i></i><i></i><i></i><i></i></span>
             </button>
             <div class="dash-wrap">
-              <div class="dash-hero glass-card">
+              <div class="dash-hero glass-card" id="dash-sec-hero" data-dash-sec="hero">
+                <button class="dash-focus-btn dash-cust-btn" id="dash-cust" title="Personalizar dashboard">✥</button>
                 <button class="dash-focus-btn" id="dash-focus" title="Modo foco (só relógio)">⛶</button>
-                <button class="dash-focus-btn dash-min-btn" id="dash-min" title="Minimizar dashboard" style="right:52px">—</button>
+                <button class="dash-focus-btn dash-min-btn" id="dash-min" title="Minimizar dashboard" style="right:86px">—</button>
                 <div class="dash-clock" id="dash-clock">--:--</div>
                 <div class="dash-date" id="dash-date"></div>
                 <div class="dash-greeting" id="dash-greeting"></div>
               </div>
-              <div class="dash-stats">
+              <div class="dash-stats" id="dash-sec-stats" data-dash-sec="stats">
                 <div class="dash-stat glass-card"><div class="dash-stat-ico">⚡</div><div class="dash-stat-body"><div class="dash-stat-num" id="dash-dl-count">—</div><div class="dash-stat-label">Downloads ativos</div><div class="dash-spark" id="dash-spark"></div></div></div>
                 <div class="dash-stat glass-card"><div class="dash-stat-ico">☁️</div><div><div class="dash-stat-num" id="dash-cloud-size">—</div><div class="dash-stat-label">Na nuvem</div></div></div>
                 <div class="dash-stat glass-card"><div class="dash-stat-ico">📁</div><div><div class="dash-stat-num" id="dash-cloud-count">—</div><div class="dash-stat-label">Arquivos na nuvem</div></div></div>
                 <div class="dash-stat glass-card"><div class="dash-stat-ico">🕐</div><div><div class="dash-stat-num" id="dash-uptime">—</div><div class="dash-stat-label">Sessão</div></div></div>
               </div>
-              <div class="dash-nowplaying glass-card hidden" id="dash-nowplaying">
+              <div class="dash-nowplaying glass-card hidden" id="dash-nowplaying" data-dash-sec="nowplaying">
                 <div class="dnp-disc"><img id="dnp-cover" alt="" /><div class="dnp-hole"></div><div class="dnp-eq"><span></span><span></span><span></span><span></span></div></div>
                 <div class="dnp-main">
                   <div class="dnp-info">
@@ -1022,7 +1023,7 @@
                   <span class="dnp-time" id="dnp-dur">0:00</span>
                 </div>
               </div>
-              <div class="dash-upload glass-card hidden" id="dash-upload">
+              <div class="dash-upload glass-card hidden" id="dash-upload" data-dash-sec="upload">
                 <div class="du-ico">☁️</div>
                 <div class="du-info">
                   <div class="du-title" id="du-title">Enviando para a nuvem</div>
@@ -1031,7 +1032,16 @@
                 </div>
                 <div class="du-pct" id="du-pct">0%</div>
               </div>
-              <div class="dash-shortcuts">
+              <div class="dash-weather glass-card hidden" id="dash-weather" data-dash-sec="weather">
+                <div class="dw-ico" id="dw-ico">⛅</div>
+                <div class="dw-main">
+                  <div class="dw-temp" id="dw-temp">—</div>
+                  <div class="dw-desc" id="dw-desc">—</div>
+                  <div class="dw-city" id="dw-city">—</div>
+                </div>
+                <div class="dw-extra" id="dw-extra"></div>
+              </div>
+              <div class="dash-shortcuts" id="dash-sec-shortcuts" data-dash-sec="shortcuts">
                 <div class="dash-card glass-card" data-goto="home"><div class="dash-card-ico">▶️</div><div class="dash-card-title">YouTube</div><div class="dash-card-sub">Assistir e baixar</div></div>
                 <div class="dash-card glass-card" data-goto="nuvem"><div class="dash-card-ico">☁️</div><div class="dash-card-title">Nuvem</div><div class="dash-card-sub">Seus arquivos</div></div>
                 <div class="dash-card glass-card" data-goto="downloads"><div class="dash-card-ico">⬇️</div><div class="dash-card-title">Downloads</div><div class="dash-card-sub">Histórico</div></div>

@@ -4332,6 +4332,20 @@ body.dash-cover-on .dash-hero {
 .dash-date { font-size: 16px; color: var(--text-secondary, #aab); text-transform: capitalize; margin-top: 4px; }
 .dash-greeting { font-size: 20px; font-weight: 600; margin-top: 10px; color: var(--text-primary, #eee); }
 .dash-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.dash-weather { display: flex; align-items: center; gap: 16px; padding: 16px 22px; }
+.dw-ico { font-size: 44px; line-height: 1; filter: drop-shadow(0 4px 10px rgba(0,0,0,.4)); }
+.dw-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dw-temp { font-size: 30px; font-weight: 800; letter-spacing: -.5px; }
+.dw-desc { font-size: 13px; opacity: .75; }
+.dw-city { font-size: 12px; opacity: .55; }
+.dw-extra { margin-left: auto; font-size: 12px; opacity: .65; text-align: right; white-space: nowrap; }
+@media (max-width: 700px) { .dw-extra { display: none; } }
+
+/* Modo personalizar: blocos arrastáveis */
+#tab-dashboard.customizing [data-dash-sec] { cursor: grab; outline: 2px dashed rgba(255,255,255,.25); outline-offset: 4px; border-radius: 14px; }
+#tab-dashboard.customizing [data-dash-sec]:hover { outline-color: rgba(255,255,255,.55); }
+#tab-dashboard.customizing [data-dash-sec].dragging { opacity: .45; cursor: grabbing; }
+#tab-dashboard.customizing .dash-cust-btn { background: var(--accent, #7ab8ff); color: #fff; }
 @media (max-width: 900px) { .dash-stats { grid-template-columns: repeat(2, 1fr); } }
 .dash-stat { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; }
 .dash-stat-ico { font-size: 26px; }

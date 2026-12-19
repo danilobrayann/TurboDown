@@ -4307,6 +4307,43 @@ ipcMain.handle('check-download-tools', async () => {
 });
 
 ipcMain.handle('get-ffmpeg-path', () => getFfmpegPath());
+
+// ── Clima atual (Open-Meteo, sem API key) + geolocalização do renderer ──────
+// Permite navigator.geolocation só pro renderer do app (webviews de sites
+// continuam com o handler próprio deles).
+try {
+  session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => {
+    callback(permission === 'geolocation');
+  });
+  session.defaultSession.setPermissionCheckHandler((wc, permission) => permission === 'geolocation');
+} catch (e) {}
+
+const weatherCache = new Map(); // "lat,lon" -> { data, ts }
+ipcMain.handle('weather-current', async (_e, { lat, lon } = {}) => {
+  const la = parseFloat(lat), lo = parseFloat(lon);
+  if (!isFinite(la) || !isFinite(lo)) return { success: false, message: 'Coordenadas inválidas' };
+  const key = `${la.toFixed(2)},${lo.toFixed(2)}`;
+  const hit = weatherCache.get(key);
+  if (hit && Date.now() - hit.ts < 30 * 60000) return { success: true, ...hit.data };
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day&timezone=auto`;
+    const r = await fetch(url);
+    const j = await r.json();
+    if (!j || !j.current) return { success: false, message: 'Sem dados de clima' };
+    let city = '';
+    try {
+      const g = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${la}&longitude=${lo}&localityLanguage=pt`);
+      const gj = await g.json();
+      city = gj.city || gj.locality || gj.principalSubdivision || '';
+    } catch (e) {}
+    const data = { temp: j.current.temperature_2m, feels: j.current.apparent_temperature, humidity: j.current.relative_humidity_2m, wind: j.current.wind_speed_10m, code: j.current.weather_code, isDay: j.current.is_day, city, units: j.current_units || {} };
+    if (weatherCache.size >= 50) weatherCache.delete(weatherCache.keys().next().value);
+    weatherCache.set(key, { data, ts: Date.now() });
+    return { success: true, ...data };
+  } catch (e) {
+    return { success: false, message: e.message };
+  }
+});
 ipcMain.handle('get-ytdlp-path', () => getYtDlpPath());
 
 // ─── Settings backup / restore ───────────────────────────────────────────────

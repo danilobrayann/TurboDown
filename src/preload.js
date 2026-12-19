@@ -102,6 +102,7 @@ window.api = {
   uploadFileTelegram: (opts) => ipcRenderer.invoke('upload-file-telegram', opts),
   telegramGetFiles: () => ipcRenderer.invoke('telegram-get-files'),
   telegramRebuildIndex: () => ipcRenderer.invoke('telegram-rebuild-index'),
+  weatherCurrent: (lat, lon) => ipcRenderer.invoke('weather-current', { lat, lon }),
   telegramClearIndex: () => ipcRenderer.invoke('telegram-clear-index'),
   telegramDownloadFile: (id) => ipcRenderer.invoke('telegram-download-file', id),
   telegramDownloadFiles: (ids) => ipcRenderer.invoke('telegram-download-files', ids),

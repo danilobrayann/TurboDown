@@ -176,4 +176,95 @@
   }
   setInterval(updateBubble, 3000);
   updateBubble();
+
+  // ── Clima atual (geolocalização → Open-Meteo via IPC) ───────────────────
+  const wx = $('dash-weather');
+  const WMO = {
+    0: ['☀️', 'Céu limpo'], 1: ['🌤️', 'Pred. claro'], 2: ['⛅', 'Parcialmente nublado'],
+    3: ['☁️', 'Nublado'], 45: ['🌫️', 'Névoa'], 48: ['🌫️', 'Névoa c/ gelo'],
+    51: ['🌦️', 'Garoa leve'], 53: ['🌦️', 'Garoa'], 55: ['🌧️', 'Garoa forte'],
+    61: ['🌧️', 'Chuva leve'], 63: ['🌧️', 'Chuva'], 65: ['🌧️', 'Chuva forte'],
+    71: ['🌨️', 'Neve leve'], 73: ['🌨️', 'Neve'], 75: ['🌨️', 'Neve forte'],
+    80: ['🌦️', 'Pancadas leves'], 81: ['🌧️', 'Pancadas'], 82: ['⛈️', 'Pancadas fortes'],
+    95: ['⛈️', 'Trovoada'], 96: ['⛈️', 'Trovoada c/ granizo'], 99: ['⛈️', 'Trovoada c/ granizo forte']
+  };
+  let wxLoaded = false, wxTimer = 0;
+  function renderWeather(d) {
+    if (!wx) return;
+    const [ico, desc] = WMO[d.code] || ['🌡️', 'Variável'];
+    $('dw-ico').textContent = d.isDay === 0 && d.code <= 3 ? '🌙' : ico;
+    $('dw-temp').textContent = `${Math.round(d.temp)}°`;
+    $('dw-desc').textContent = desc;
+    $('dw-city').textContent = d.city || '';
+    $('dw-extra').textContent = `Sensação ${Math.round(d.feels)}° • 💧${d.humidity}% • 💨${Math.round(d.wind)}km/h`;
+    wx.classList.remove('hidden');
+  }
+  function loadWeather() {
+    if (!api.weatherCurrent || wxLoaded) return;
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      const r = await api.weatherCurrent(pos.coords.latitude, pos.coords.longitude).catch(() => null);
+      if (r && r.success) { wxLoaded = true; renderWeather(r); }
+    }, () => {}, { timeout: 8000, maximumAge: 30 * 60000 });
+  }
+  // Busca ao abrir o dashboard; refresh a cada 30min enquanto visível
+  const dashObserver = new MutationObserver(() => {
+    if (dash.classList.contains('active')) {
+      loadWeather();
+      clearInterval(wxTimer);
+      wxTimer = setInterval(loadWeather, 30 * 60000);
+    }
+  });
+  dashObserver.observe(dash, { attributes: true, attributeFilter: ['class'] });
+  if (dash.classList.contains('active')) loadWeather();
+
+  // ── Personalizar: reordenar blocos do dashboard (drag & drop) ───────────
+  const wrap = dash.querySelector('.dash-wrap');
+  const custBtn = $('dash-cust');
+  const SECTIONS = () => [...wrap.querySelectorAll('[data-dash-sec]')];
+  const ORDER_KEY = 'td-dash-order';
+  function saveOrder() {
+    try { localStorage.setItem(ORDER_KEY, JSON.stringify(SECTIONS().map(s => s.dataset.dashSec))); } catch (e) {}
+  }
+  function restoreOrder() {
+    let order = [];
+    try { order = JSON.parse(localStorage.getItem(ORDER_KEY) || '[]'); } catch (e) {}
+    if (!Array.isArray(order) || !order.length) return;
+    const byKey = {};
+    SECTIONS().forEach(s => { byKey[s.dataset.dashSec] = s; });
+    order.forEach(k => { if (byKey[k]) wrap.appendChild(byKey[k]); });
+  }
+  restoreOrder();
+  let customizing = false;
+  custBtn?.addEventListener('click', () => {
+    customizing = !customizing;
+    dash.classList.toggle('customizing', customizing);
+    custBtn.textContent = customizing ? '✓' : '✥';
+    custBtn.title = customizing ? 'Concluir personalização' : 'Personalizar dashboard';
+    if (!customizing) saveOrder();
+  });
+  SECTIONS().forEach(sec => {
+    sec.draggable = false;
+    sec.addEventListener('dragstart', (e) => {
+      if (!customizing) { e.preventDefault(); return; }
+      e.dataTransfer.setData('text/plain', sec.dataset.dashSec);
+      e.dataTransfer.effectAllowed = 'move';
+      sec.classList.add('dragging');
+    });
+    sec.addEventListener('dragend', () => sec.classList.remove('dragging'));
+    sec.addEventListener('dragover', (e) => {
+      if (!customizing) return;
+      e.preventDefault();
+      const dragging = wrap.querySelector('.dragging');
+      if (!dragging || dragging === sec) return;
+      const r = sec.getBoundingClientRect();
+      const before = e.clientY < r.top + r.height / 2;
+      wrap.insertBefore(dragging, before ? sec : sec.nextSibling);
+    });
+    sec.addEventListener('drop', (e) => { if (customizing) e.preventDefault(); });
+  });
+  // No modo personalizar, segura o clique pra não disparar os atalhos dos cards
+  wrap.addEventListener('click', (e) => {
+    if (customizing && e.target.closest('.dash-card')) e.stopPropagation();
+  }, true);
 })();

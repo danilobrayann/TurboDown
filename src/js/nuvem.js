@@ -793,6 +793,27 @@ async function showTelegramPreview(f, customList = null) {
   }
   minBtn.addEventListener('click', minimizePreview);
 
+  // ── Countdown 3-2-1 antes do 1º play (depois toca direto, inclusive na troca de faixa) ──
+  let countdownDone = false;
+  function startPlayback(playFn) {
+    if (countdownDone) { playFn(); return; }
+    countdownDone = true;
+    const cd = document.createElement('div');
+    cd.className = 'tg-mv-countdown';
+    box.appendChild(cd);
+    let n = 3;
+    const tick = () => {
+      if (!cd.isConnected) { playFn(); return; }
+      if (n <= 0) { cd.remove(); playFn(); return; }
+      cd.textContent = n;
+      cd.classList.remove('pop'); void cd.offsetWidth; cd.classList.add('pop');
+      n--;
+      setTimeout(tick, 800);
+    };
+    cd.addEventListener('click', () => { if (cd.isConnected) { cd.remove(); playFn(); } });
+    tick();
+  }
+
   // Lista de "irmãos" do mesmo tipo na mesma pasta (vira galeria/playlist)
   let siblings = [];
   let idx = -1;
@@ -969,7 +990,7 @@ async function showTelegramPreview(f, customList = null) {
           tgSaveCover(f2.id, c.toDataURL('image/jpeg', .65));
         } catch (e) {}
       });
-      audio.play().catch(() => {});
+      startPlayback(() => audio.play().catch(() => {}));
     } else if (k === 'vid') {
       // Player de vídeo customizado: controles glass que aparecem/somem,
       // play central, seek, volume e fullscreen — mesma identidade do áudio.
@@ -1102,7 +1123,7 @@ async function showTelegramPreview(f, customList = null) {
       mediaEl = wrap;
       bindMediaSession(v, f2);
       syncUI();
-      v.play().catch(() => {});
+      startPlayback(() => v.play().catch(() => {}));
     } else if (k === 'img') {
       const img = document.createElement('img');
       img.src = url; img.className = 'tg-mv-img'; img.alt = f2.fileName;
@@ -1135,6 +1156,8 @@ async function showTelegramPreview(f, customList = null) {
 
 // Paginação da lista (índice ilimitado — renderiza em lotes)
 let tgShown = 200;
+// Direção da ordenação: 1 = padrão do select, -1 = invertida (⇅)
+let tgSortDir = +(localStorage.getItem('td-tg-sortdir') || 1);
 // Miniaturas de capa dos áudios, salvas localmente por id do arquivo
 function tgCoversMap() { try { return JSON.parse(localStorage.getItem('td-cloud-covers') || '{}'); } catch (e) { return {}; } }
 function tgSaveCover(fileId, dataUrl) {
@@ -1380,10 +1403,12 @@ async function renderTelegramFiles() {
     }
     const sort = document.getElementById('tg-sort')?.value || 'date';
     files.sort((a, b) => {
-      if (sort === 'name') return (a.fileName || '').localeCompare(b.fileName || '');
-      if (sort === 'size') return (b.size || 0) - (a.size || 0);
-      if (sort === 'type') return (a.fileName || '').split('.').pop().localeCompare((b.fileName || '').split('.').pop());
-      return new Date(b.date) - new Date(a.date);
+      let r;
+      if (sort === 'name') r = (a.fileName || '').localeCompare(b.fileName || '');
+      else if (sort === 'size') r = (b.size || 0) - (a.size || 0);
+      else if (sort === 'type') r = (a.fileName || '').split('.').pop().localeCompare((b.fileName || '').split('.').pop());
+      else r = new Date(b.date) - new Date(a.date);
+      return r * tgSortDir;
     });
     telegramFilesList.replaceChildren();
     if (!files.length) {
@@ -1756,6 +1781,16 @@ const tgSort = document.getElementById('tg-sort');
 const btnTelegramClearIndex = document.getElementById('btn-telegram-clear-index');
 if (tgSearch) tgSearch.addEventListener('input', () => { tgShown = 200; clearTimeout(tgSearch._t); tgSearch._t = setTimeout(renderTelegramFiles, 250); });
 if (tgSort) tgSort.addEventListener('change', () => { tgShown = 200; renderTelegramFiles(); });
+const btnTgSortDir = document.getElementById('btn-tg-sort-dir');
+if (btnTgSortDir) {
+  const syncDirBtn = () => { btnTgSortDir.textContent = tgSortDir === 1 ? '↓↑' : '↑↓'; btnTgSortDir.title = tgSortDir === 1 ? 'Inverter ordem' : 'Ordem invertida — clicar p/ voltar'; };
+  syncDirBtn();
+  btnTgSortDir.addEventListener('click', () => {
+    tgSortDir *= -1;
+    try { localStorage.setItem('td-tg-sortdir', String(tgSortDir)); } catch (e) {}
+    syncDirBtn(); tgShown = 200; renderTelegramFiles();
+  });
+}
 const tgType = document.getElementById('tg-type');
 if (tgType) tgType.addEventListener('change', () => { tgTypeFilter = tgType.value; tgShown = 200; renderTelegramFiles(); });
 const tgDate = document.getElementById('tg-date');

@@ -927,6 +927,23 @@ const STREAM_MIME = {
 };
 let cloudStreamServer = null;
 const partBufCache = new Map(); // fileId -> { buf, ts } — cache curto de partes
+const fileInfoCache = new Map(); // fileId -> { info, ts } — evita getFile a cada Range
+
+// getFile do Bot API é caro (~200-400ms por request) e o file_path é estável —
+// cache de 15min elimina a ida ao Telegram em seeks e requests repetidos.
+async function getFileCached(fileId) {
+  const c = fileInfoCache.get(fileId);
+  if (c && Date.now() - c.ts < 15 * 60000) return c.info;
+  try {
+    const info = await ensureTelegramBot().getFile(fileId);
+    if (info && info.file_path) {
+      if (fileInfoCache.size >= 500) fileInfoCache.delete(fileInfoCache.keys().next().value);
+      fileInfoCache.set(fileId, { info, ts: Date.now() });
+      return info;
+    }
+  } catch (e) {}
+  return null;
+}
 
 function streamMimeFor(name) {
   return STREAM_MIME[path.extname(String(name || '')).toLowerCase()] || 'application/octet-stream';
@@ -971,7 +988,7 @@ async function fetchCloudPartBuffer(seg) {
   let buf = null;
   try {
     const bot = ensureTelegramBot();
-    const info = await bot.getFile(seg.fileId);
+    const info = await getFileCached(seg.fileId);
     if (info && info.file_path) {
       const res = await fetch(bot.fileDownloadUrl(info.file_path));
       if (res.ok) buf = Buffer.from(await res.arrayBuffer());
@@ -993,6 +1010,61 @@ async function fetchCloudPartBuffer(seg) {
     partBufCache.set(seg.fileId, { buf, ts: Date.now() });
   }
   return buf;
+}
+
+// Escreve o range [a,b] de uma parte direto pro socket, consumindo o download
+// do Telegram em streaming — o player recebe o 1º byte assim que o Telegram
+// manda, sem esperar a parte inteira (~19MB) baixar. Fallback: MTProto temp.
+async function streamCloudPartRange(seg, a, b, res) {
+  const cached = partBufCache.get(seg.fileId);
+  if (cached && Date.now() - cached.ts < 60000) {
+    res.write(cached.buf.subarray(a, b + 1));
+    return true;
+  }
+  try {
+    const bot = ensureTelegramBot();
+    const info = await getFileCached(seg.fileId);
+    if (info && info.file_path) {
+      const fres = await fetch(bot.fileDownloadUrl(info.file_path));
+      if (fres.ok && fres.body) {
+        const reader = fres.body.getReader();
+        let pos = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const cStart = pos, cEnd = pos + value.length - 1;
+          pos = cEnd + 1;
+          const x = Math.max(a, cStart), y = Math.min(b, cEnd);
+          if (x <= y && !res.write(Buffer.from(value.buffer, value.byteOffset + (x - cStart), y - x + 1))) {
+            await new Promise(r => res.once('drain', r));
+          }
+          if (res.destroyed) { try { reader.cancel(); } catch (_) {} return false; }
+        }
+        return true;
+      }
+    }
+  } catch (e) {}
+  // Fallback MTProto: baixa a parte pra temp e faz stream do arquivo
+  if (seg.messageId) {
+    const match = await findMtprotoEntryByMessageId(seg.messageId);
+    if (match) {
+      const tmp = path.join(os.tmpdir(), `tdmt-${Date.now()}-${Math.random().toString(36).slice(2)}.bin`);
+      try {
+        const r = await mtproto.downloadFileTo(match.id, tmp);
+        if (r && r.success && fs.existsSync(tmp) && fs.statSync(tmp).size > b) {
+          const { Readable } = require('stream');
+          const rs = fs.createReadStream(tmp, { start: a, end: b });
+          for await (const chunk of Readable.from(rs)) {
+            if (!res.write(chunk)) await new Promise(r2 => res.once('drain', r2));
+            if (res.destroyed) return false;
+          }
+          return true;
+        }
+      } catch (e) {}
+      try { fs.unlinkSync(tmp); } catch (_) {}
+    }
+  }
+  return false;
 }
 
 async function handleCloudStream(req, res) {
@@ -1030,12 +1102,19 @@ async function handleCloudStream(req, res) {
       const segEnd = segStart + (segments[i].size || 0) - 1;
       const a = Math.max(want.start, segStart), b = Math.min(outEnd, segEnd);
       if (a > b) continue;
-      const buf = await fetchCloudPartBuffer(segments[i]);
-      if (!buf) { try { res.destroy(); } catch (_) {} return; }
-      if (!res.write(buf.subarray(a - segStart, b - segStart + 1))) {
-        await new Promise(r => res.once('drain', r));
+      // Stream progressivo: escreve conforme o Telegram entrega (1ª parte já
+      // sai antes do download completo); partes seguintes seguem pré-aquecidas.
+      if (i === 0 || !partBufCache.has(segments[i].fileId)) {
+        const ok = await streamCloudPartRange(segments[i], a - segStart, b - segStart, res);
+        if (!ok || res.destroyed) { try { res.destroy(); } catch (_) {} return; }
+      } else {
+        const buf = await fetchCloudPartBuffer(segments[i]);
+        if (!buf) { try { res.destroy(); } catch (_) {} return; }
+        if (!res.write(buf.subarray(a - segStart, b - segStart + 1))) {
+          await new Promise(r => res.once('drain', r));
+        }
+        if (res.destroyed) return;
       }
-      if (res.destroyed) return;
       // Pré-aquece a próxima parte no cache enquanto o player consome esta —
       // buffer à frente igual streaming (YouTube/Netflix).
       if (i + 1 < segments.length) {
@@ -1050,7 +1129,7 @@ async function handleCloudStream(req, res) {
   if (entry.fileId) {
     try {
       const bot = ensureTelegramBot();
-      const info = await bot.getFile(entry.fileId);
+      const info = await getFileCached(entry.fileId);
       if (info && info.file_path) {
         const headers = {};
         if (range) headers.Range = `bytes=${range.start}-${range.end}`;
@@ -1099,8 +1178,15 @@ async function handleCloudStream(req, res) {
       res.writeHead(200, headers);
     }
     const CH = 512 * 1024;
-    for (let off = want.start; off <= outEnd; off += CH) {
-      const part = await mtproto.fetchMediaRange(match.id, off, Math.min(off + CH - 1, outEnd));
+    // Pipeline: mantém 2 chunks em voo — esconde a latência de cada
+    // upload.getFile do Telegram atrás da escrita do chunk anterior.
+    const totalChunks = Math.ceil((outEnd - want.start + 1) / CH);
+    const fetchAt = (i) => mtproto.fetchMediaRange(match.id, want.start + i * CH, Math.min(want.start + (i + 1) * CH - 1, outEnd));
+    const pending = [fetchAt(0)];
+    if (totalChunks > 1) pending.push(fetchAt(1));
+    for (let i = 0; i < totalChunks; i++) {
+      const part = await pending[i];
+      if (i + 2 < totalChunks) pending.push(fetchAt(i + 2));
       if (!part || !part.data || !part.data.length) { try { res.destroy(); } catch (_) {} return; }
       if (!res.write(part.data)) await new Promise(r => res.once('drain', r));
       if (res.destroyed) return;

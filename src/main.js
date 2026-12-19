@@ -859,6 +859,13 @@ function cleanupStaleAppState() {
       .sort((a, b) => b.t - a.t);
     files.slice(30).forEach(x => { try { fs.unlinkSync(path.join(dir, x.f)); } catch {} });
   } catch {}
+  // Previews da nuvem baixados pra temp (fallback do stream) — remove todos
+  try {
+    const tmp = os.tmpdir();
+    for (const f of fs.readdirSync(tmp)) {
+      if (f.startsWith('tdpreview-')) { try { fs.unlinkSync(path.join(tmp, f)); } catch {} }
+    }
+  } catch {}
 }
 
 // ── Fallback MTProto ─────────────────────────────────────────────────────────

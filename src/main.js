@@ -1035,6 +1035,11 @@ async function handleCloudStream(req, res) {
         await new Promise(r => res.once('drain', r));
       }
       if (res.destroyed) return;
+      // Pré-aquece a próxima parte no cache enquanto o player consome esta —
+      // buffer à frente igual streaming (YouTube/Netflix).
+      if (i + 1 < segments.length) {
+        fetchCloudPartBuffer(segments[i + 1]).catch(() => {});
+      }
     }
     res.end();
     return;

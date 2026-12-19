@@ -893,7 +893,7 @@ async function showTelegramPreview(f, customList = null) {
             <input type="range" class="tg-mv-audio-volr" min="0" max="100" value="100" step="1">
           </span>
         </div>
-        <audio src="" preload="metadata" playsinline></audio>`;
+        <audio src="" preload="auto" playsinline></audio>`;
       const audio = wrap.querySelector('audio');
       audio.src = url;
       const seek = wrap.querySelector('.tg-mv-audio-seek');
@@ -959,6 +959,7 @@ async function showTelegramPreview(f, customList = null) {
       wrap.className = 'tg-mv-video-wrap';
       const v = document.createElement('video');
       v.src = url; v.className = 'tg-mv-video'; v.playsInline = true;
+      v.preload = 'auto';
       v.addEventListener('ended', () => nav(1));
       wrap.appendChild(v);
       wrap.insertAdjacentHTML('beforeend', `

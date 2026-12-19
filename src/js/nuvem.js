@@ -650,6 +650,41 @@ function tgHashHue(seed) {
   return h % 360;
 }
 
+// Extrai a capa embutida (ID3 APIC) dos primeiros ~384KB do arquivo —
+// MP3/M4A com arte de álbum mostram a capa no player em vez do ♪.
+function tgFindBytes(b, pat, from = 0) {
+  outer: for (let i = from; i + pat.length <= b.length; i++) {
+    for (let j = 0; j < pat.length; j++) if (b[i + j] !== pat[j]) continue outer;
+    return i;
+  }
+  return -1;
+}
+function tgParseApic(b) {
+  const idx = tgFindBytes(b, [0x41, 0x50, 0x49, 0x43]); // 'APIC'
+  if (idx < 0 || idx + 16 > b.length) return null;
+  let p = idx + 10; // pula id(4) + tamanho(4) + flags(2)
+  p++; // encoding byte
+  const readZ = () => { let s = ''; while (p < b.length && b[p] !== 0) { s += String.fromCharCode(b[p++]); } p++; return s; };
+  const mime = readZ();
+  p++; // picture type
+  readZ(); // description
+  if (p >= b.length) return null;
+  const type = /png/i.test(mime) ? 'image/png' : /webp/i.test(mime) ? 'image/webp' : 'image/jpeg';
+  return URL.createObjectURL(new Blob([b.slice(p)], { type }));
+}
+async function tgFetchCoverArt(urlStr) {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    const res = await fetch(urlStr, { headers: { Range: 'bytes=0-393215' }, signal: ctrl.signal });
+    clearTimeout(timer);
+    const len = +(res.headers.get('content-length') || 0);
+    if (!res.ok || len > 1024 * 1024) { try { res.body && res.body.cancel(); } catch (e) {} return null; }
+    const buf = await res.arrayBuffer();
+    return tgParseApic(new Uint8Array(buf));
+  } catch (e) { return null; }
+}
+
 async function showTelegramPreview(f, customList = null) {
   const ov = document.createElement('div');
   ov.className = 'tg-preview-overlay';
@@ -836,7 +871,7 @@ async function showTelegramPreview(f, customList = null) {
       const artist = (f2.folder || '').split('/').filter(Boolean).pop() || '';
       wrap.innerHTML = `
         <div class="tg-mv-audio-hero">
-          <div class="tg-mv-audio-disc"><span class="tg-mv-audio-note">♪</span></div>
+          <div class="tg-mv-audio-disc"><img class="tg-mv-audio-cover" alt=""><span class="tg-mv-audio-note">♪</span></div>
           <div class="tg-mv-audio-meta">
             <div class="tg-mv-audio-name" title="${base.replace(/"/g, '&quot;')}">${base}</div>
             <div class="tg-mv-audio-artist">${artist || 'TurboDown Cloud'}</div>
@@ -908,6 +943,14 @@ async function showTelegramPreview(f, customList = null) {
       mount.appendChild(wrap);
       mediaEl = wrap;
       bindMediaSession(audio, f2);
+      // Capa embutida no arquivo (ID3) — se achar, o disco mostra a arte
+      const coverImg = wrap.querySelector('.tg-mv-audio-cover');
+      tgFetchCoverArt(url).then((u) => {
+        if (!u || !coverImg.isConnected) return;
+        coverImg.src = u;
+        coverImg.classList.add('show');
+        wrap.classList.add('has-cover');
+      });
       audio.play().catch(() => {});
     } else if (k === 'vid') {
       // Player de vídeo customizado: controles glass que aparecem/somem,

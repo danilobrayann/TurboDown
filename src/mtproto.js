@@ -213,7 +213,10 @@ async function getIndex(force = false) {
   const c = await ensureConnected();
   const entity = await cloudEntity(c);
   const files = [];
-  for await (const m of c.iterMessages(entity, { limit: 1000 })) {
+  // Sem limite: varre o histórico inteiro do grupo (antes parava em 1000).
+  // Em grupos muito grandes a 1ª indexação demora — o cache em INDEX_KEY
+  // evita repetir a varredura nas próximas aberturas.
+  for await (const m of c.iterMessages(entity)) {
     const e = msgToEntry(m, cloudChat.title);
     if (e) files.push(e);
   }

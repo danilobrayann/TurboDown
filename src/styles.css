@@ -5565,6 +5565,7 @@ body.transparent-mode .nav {
 .mt2-fact-del:hover { background: #ef4444; border-color: #ef4444; }
 .mt2-fact:disabled { opacity: .4; cursor: default; }
 
+.mt2-show-more { grid-column: 1 / -1; justify-self: center; margin: 10px auto; padding: 8px 22px; }
 .mt2-empty { grid-column: 1 / -1; text-align: center; padding: 50px 20px; color: var(--text-dim, #7d8b99); }
 .mt2-empty-ico { font-size: 44px; margin-bottom: 10px; opacity: .7; }
 .mt2-empty p { margin: 0; font-size: 14px; }

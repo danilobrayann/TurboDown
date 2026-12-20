@@ -208,31 +208,41 @@ async function renderMt2ChatPicker(root, s) {
     <div class="mt2-card">
       <div class="tg-style-title">${tgLucide('cloud', 'tg-lucide-btn')} Escolha a nuvem</div>
       <p class="maintenance-message">Conectado como <strong>${esc(s.me?.name || '')}</strong>. Selecione qual chat/grupo/canal será sua nuvem — o app indexa os arquivos dele.</p>
+      <input id="mt2-chat-q" class="mt2-search" placeholder="🔍 Buscar chat..." style="width:100%;margin-bottom:10px" />
       <div id="mt2-chat-list" class="tg-move-grid"><p class="maintenance-message">Carregando chats…</p></div>
       <button id="mt2-logout2" class="tg-send-confirm" style="margin-top:10px;background:rgba(255,80,80,.15)">Trocar de conta</button>
     </div>`;
   root.querySelector('#mt2-logout2').onclick = async () => { await api.mtLogout(); mt2Refresh(); };
+  const renderChats = (q) => {
+    const list = root.querySelector('#mt2-chat-list');
+    list.innerHTML = '';
+    const qq = (q || '').toLowerCase();
+    const shown = mt2.chats.filter(c => !qq || (c.title || '').toLowerCase().includes(qq) || (c.type || '').includes(qq));
+    if (!shown.length) { list.innerHTML = '<p class="maintenance-message">Nenhum chat encontrado.</p>'; return; }
+    shown.forEach(c => {
+      const card = document.createElement('button');
+      card.className = 'tg-move-card';
+      const ico = c.type === 'channel' ? '📢' : c.type === 'group' ? '👥' : '👤';
+      card.innerHTML = `<div class="tg-move-ico" style="font-size:22px">${ico}</div>
+        <div class="tg-move-name"></div><div class="tg-move-sub"></div>`;
+      card.querySelector('.tg-move-name').textContent = c.title;
+      card.querySelector('.tg-move-sub').textContent = c.type + (c.unread ? ` • ${c.unread} não lidas` : '');
+      card.onclick = async () => {
+        card.disabled = true;
+        await api.mtSetCloud(c);
+        mt2Refresh();
+      };
+      list.appendChild(card);
+    });
+  };
+  const qIn = root.querySelector('#mt2-chat-q');
+  qIn.addEventListener('input', () => renderChats(qIn.value));
   const res = await api.mtListChats();
   const list = root.querySelector('#mt2-chat-list');
   if (!res || !res.success) { list.innerHTML = `<p class="maintenance-message">❌ ${esc(res && res.message || 'Falha ao listar chats')}</p>`; return; }
   mt2.chats = res.chats || [];
   if (!mt2.chats.length) { list.innerHTML = '<p class="maintenance-message">Nenhum chat encontrado.</p>'; return; }
-  list.innerHTML = '';
-  mt2.chats.forEach(c => {
-    const card = document.createElement('button');
-    card.className = 'tg-move-card';
-    const ico = c.type === 'channel' ? '📢' : c.type === 'group' ? '👥' : '👤';
-    card.innerHTML = `<div class="tg-move-ico" style="font-size:22px">${ico}</div>
-      <div class="tg-move-name"></div><div class="tg-move-sub"></div>`;
-    card.querySelector('.tg-move-name').textContent = c.title;
-    card.querySelector('.tg-move-sub').textContent = c.type + (c.unread ? ` • ${c.unread} não lidas` : '');
-    card.onclick = async () => {
-      card.disabled = true;
-      await api.mtSetCloud(c);
-      mt2Refresh();
-    };
-    list.appendChild(card);
-  });
+  renderChats('');
 }
 
 async function renderMt2Files(root, s) {
@@ -313,7 +323,12 @@ async function renderMt2Files(root, s) {
 
   loadMt2SyncInfo();
 
-  root.querySelector('#mt2-q').addEventListener('input', (e) => renderMt2FileRows(e.target.value.trim().toLowerCase()));
+  const qInput = root.querySelector('#mt2-q');
+  qInput.addEventListener('input', () => {
+    mt2Shown = 200;
+    clearTimeout(qInput._t);
+    qInput._t = setTimeout(() => renderMt2FileRows(qInput.value.trim().toLowerCase()), 250);
+  });
 
   root.querySelector('#mt2-sel-move').onclick = () => showMt2FolderPicker([...mt2.sel]);
 
@@ -349,7 +364,7 @@ async function loadMt2Folders() {
 
     c.innerHTML = (icon ? tgLucide(icon, 'tg-lucide-btn') : '') + `<span>${esc(label)}</span>`;
 
-    c.onclick = () => { mt2.folder = val; loadMt2Folders(); renderMt2FileRows(document.getElementById('mt2-q')?.value.trim().toLowerCase() || ''); };
+    c.onclick = () => { mt2.folder = val; mt2Shown = 200; loadMt2Folders(); renderMt2FileRows(document.getElementById('mt2-q')?.value.trim().toLowerCase() || ''); };
 
     bar.appendChild(c);
 
@@ -415,6 +430,9 @@ async function loadMt2Index(force) {
 
 
 
+// Paginação do grid (índice ilimitado — renderiza em lotes de 200)
+let mt2Shown = 200;
+
 function mt2Filtered(q) {
 
   return mt2.files.filter(f => {
@@ -439,7 +457,8 @@ function renderMt2FileRows(q) {
 
   if (!grid) return;
 
-  const files = mt2Filtered(q);
+  const all = mt2Filtered(q);
+  const files = all.slice(0, mt2Shown);
 
   if (selbar) {
 
@@ -453,7 +472,7 @@ function renderMt2FileRows(q) {
 
   grid.innerHTML = '';
 
-  if (!files.length) {
+  if (!all.length) {
 
     grid.innerHTML = `<div class="mt2-empty"><div class="mt2-empty-ico">☁️</div><p>${q || mt2.folder ? 'Nada encontrado aqui.' : 'Chat vazio — envie arquivos com o botão acima.'}</p></div>`;
 
@@ -552,6 +571,14 @@ function renderMt2FileRows(q) {
     grid.appendChild(card);
 
   });
+
+  if (all.length > mt2Shown) {
+    const more = document.createElement('button');
+    more.className = 'btn-ghost mt2-show-more';
+    more.textContent = `Mostrar mais (${all.length - mt2Shown} restantes)`;
+    more.onclick = () => { mt2Shown += 200; renderMt2FileRows(q); };
+    grid.appendChild(more);
+  }
 
 }
 

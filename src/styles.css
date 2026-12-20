@@ -5566,6 +5566,21 @@ body.transparent-mode .nav {
 .mt2-fact:disabled { opacity: .4; cursor: default; }
 
 .mt2-show-more { grid-column: 1 / -1; justify-self: center; margin: 10px auto; padding: 8px 22px; }
+/* Árvore de pastas da Nuvem 2: breadcrumb + cards */
+.mt2-folders { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.mt2-crumbs { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: 13px; }
+.mt2-crumb { background: none; border: none; color: var(--text-dim, #8b98a5); cursor: pointer; padding: 3px 8px; border-radius: 8px; font-size: 13px; }
+.mt2-crumb:hover { background: rgba(255,255,255,.07); color: #fff; }
+.mt2-crumb.active { color: #fff; font-weight: 600; }
+.mt2-crumb-sep { opacity: .4; }
+.mt2-fcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.mt2-folder-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(255,255,255,.09); background: rgba(255,255,255,.04); cursor: pointer; text-align: left; color: inherit; font: inherit; transition: transform .15s, background .15s, border-color .15s; }
+.mt2-folder-card:hover { transform: translateY(-2px); background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.18); }
+.mt2-fc-ico { font-size: 24px; }
+.mt2-fc-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.mt2-fc-count { font-size: 11px; opacity: .55; }
+.mt2-folder-add { border-style: dashed; opacity: .85; }
+.mt2-folder-add .mt2-fc-ico { font-size: 20px; }
 .mt2-empty { grid-column: 1 / -1; text-align: center; padding: 50px 20px; color: var(--text-dim, #7d8b99); }
 .mt2-empty-ico { font-size: 44px; margin-bottom: 10px; opacity: .7; }
 .mt2-empty p { margin: 0; font-size: 14px; }

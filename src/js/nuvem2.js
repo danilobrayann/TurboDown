@@ -287,11 +287,11 @@ async function renderMt2Files(root, s) {
 
       <div class="mt2-toolbar">
 
-        <div id="mt2-folders" class="mt2-folders"></div>
-
         <div class="mt2-search-wrap">${tgLucide('search', 'tg-lucide-btn')}<input id="mt2-q" class="mt2-search" placeholder="Filtrar arquivos..." /></div>
 
       </div>
+
+      <div id="mt2-folders" class="mt2-folders"></div>
 
       <div id="mt2-selbar" class="mt2-selbar hidden">
 
@@ -344,55 +344,91 @@ async function renderMt2Files(root, s) {
 
 
 
-async function loadMt2Folders() {
-
+// ── Navegação em árvore: breadcrumb + cards de subpasta ──────────────────
+const mt2Q = () => document.getElementById('mt2-q')?.value.trim().toLowerCase() || '';
+function mt2FolderBelongs(fp, folder) {
+  return fp === folder || (!!folder && fp.startsWith(folder + '/'));
+}
+function mt2Children() {
+  const prefix = mt2.folder ? mt2.folder + '/' : '';
+  const kids = new Set();
+  const all = new Set([...(mt2.folders || []), ...mt2.files.map(f => String(f.folder || ''))]);
+  all.forEach(fo => {
+    if (!fo) return;
+    if (mt2.folder === '') kids.add(fo.split('/')[0]);
+    else if (fo.startsWith(prefix)) {
+      const seg = fo.slice(prefix.length).split('/')[0];
+      if (seg) kids.add(prefix + seg);
+    }
+  });
+  return [...kids].sort((a, b) => a.localeCompare(b));
+}
+function mt2CountUnder(fp) {
+  return mt2.files.filter(f => mt2FolderBelongs(String(f.folder || ''), fp)).length;
+}
+function renderFolderBar() {
   const bar = document.getElementById('mt2-folders');
-
   if (!bar) return;
+  bar.innerHTML = '';
+  // Breadcrumb: Nuvem › pasta › subpasta
+  const crumbs = document.createElement('div');
+  crumbs.className = 'mt2-crumbs';
+  const mkCrumb = (label, path) => {
+    const b = document.createElement('button');
+    b.className = 'mt2-crumb' + (mt2.folder === path ? ' active' : '');
+    b.textContent = label;
+    b.onclick = () => { mt2.folder = path; mt2Shown = 200; renderFolderBar(); renderMt2FileRows(mt2Q()); };
+    crumbs.appendChild(b);
+  };
+  mkCrumb('☁️ Nuvem', '');
+  if (mt2.folder) {
+    const segs = mt2.folder.split('/');
+    segs.forEach((seg, i) => {
+      const sep = document.createElement('span');
+      sep.className = 'mt2-crumb-sep';
+      sep.textContent = '›';
+      crumbs.appendChild(sep);
+      mkCrumb(seg, segs.slice(0, i + 1).join('/'));
+    });
+  }
+  bar.appendChild(crumbs);
+  // Cards das subpastas diretas
+  const grid = document.createElement('div');
+  grid.className = 'mt2-fcards';
+  mt2Children().forEach(fp => {
+    const card = document.createElement('button');
+    card.className = 'mt2-folder-card';
+    card.innerHTML = `<div class="mt2-fc-ico">📁</div><div class="mt2-fc-name"></div><div class="mt2-fc-count"></div>`;
+    card.querySelector('.mt2-fc-name').textContent = fp.split('/').pop();
+    card.querySelector('.mt2-fc-count').textContent = `${mt2CountUnder(fp)} item(ns)`;
+    card.onclick = () => { mt2.folder = fp; mt2Shown = 200; renderFolderBar(); renderMt2FileRows(mt2Q()); };
+    grid.appendChild(card);
+  });
+  // "+ Nova pasta" cria dentro da pasta atual
+  const add = document.createElement('button');
+  add.className = 'mt2-folder-card mt2-folder-add';
+  add.innerHTML = `<div class="mt2-fc-ico">＋</div><div class="mt2-fc-name">Nova pasta</div><div class="mt2-fc-count"></div>`;
+  add.onclick = async () => {
+    const name = prompt('Nome da nova pasta:');
+    if (!name || !name.trim()) return;
+    const fp = (mt2.folder ? mt2.folder + '/' : '') + name.trim();
+    await api.mtEnsureFolder(fp);
+    mt2.folders = [...new Set([...(mt2.folders || []), fp])];
+    renderFolderBar();
+  };
+  grid.appendChild(add);
+  bar.appendChild(grid);
+}
+
+async function loadMt2Folders() {
 
   const r = await api.mtListFolders();
 
   mt2.folders = (r && r.folders) || [''];
 
-  bar.innerHTML = '';
+  renderFolderBar();
 
-  const mkChip = (label, val, icon) => {
-
-    const c = document.createElement('button');
-
-    c.className = 'mt2-folder-chip' + (mt2.folder === val ? ' active' : '');
-
-    c.innerHTML = (icon ? tgLucide(icon, 'tg-lucide-btn') : '') + `<span>${esc(label)}</span>`;
-
-    c.onclick = () => { mt2.folder = val; mt2Shown = 200; loadMt2Folders(); renderMt2FileRows(document.getElementById('mt2-q')?.value.trim().toLowerCase() || ''); };
-
-    bar.appendChild(c);
-
-  };
-
-  mkChip('Todos', '', 'layout-grid');
-
-  mt2.folders.filter(f => f).forEach(f => mkChip(f, f, 'folder'));
-
-  const add = document.createElement('button');
-
-  add.className = 'mt2-folder-chip mt2-folder-add';
-
-  add.innerHTML = tgLucide('plus', 'tg-lucide-btn') + '<span>Nova pasta</span>';
-
-  add.onclick = async () => {
-
-    const name = prompt('Nome da nova pasta:');
-
-    if (!name || !name.trim()) return;
-
-    await api.mtEnsureFolder(name.trim());
-
-    loadMt2Folders();
-
-  };
-
-  bar.appendChild(add);
+  renderMt2FileRows(mt2Q());
 
 }
 
@@ -437,7 +473,8 @@ function mt2Filtered(q) {
 
   return mt2.files.filter(f => {
 
-    if (mt2.folder && String(f.folder || '') !== String(mt2.folder)) return false;
+    // Exato: dentro da pasta mostra só os arquivos dela (subpastas viram cards)
+    if (String(f.folder || '') !== String(mt2.folder || '')) return false;
 
     if (!q) return true;
 
@@ -450,6 +487,8 @@ function mt2Filtered(q) {
 
 
 function renderMt2FileRows(q) {
+
+  renderFolderBar();
 
   const grid = document.getElementById('mt2-files');
 
@@ -672,9 +711,10 @@ function showMt2FolderPicker(ids) {
 
     if (!name || !name.trim()) return;
 
-    await api.mtEnsureFolder(name.trim());
+    const fp = (mt2.folder ? mt2.folder + '/' : '') + name.trim();
+    await api.mtEnsureFolder(fp);
 
-    for (const id of ids) await api.mtSetFolder(id, name.trim());
+    for (const id of ids) await api.mtSetFolder(id, fp);
 
     ov.remove(); mt2.sel.clear();
 

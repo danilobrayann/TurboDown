@@ -194,6 +194,11 @@ function msgToEntry(m, chatTitle) {
   const name = attrName
     || (isPhoto ? `foto-${m.id}.jpg` : `video-${m.id}.mp4`);
   const size = m.document?.size || photoSize(media) || 0;
+  // Pasta virtual: uploads feitos pelo app levam "[Pasta] titulo" na legenda —
+  // recupera a pasta original na indexação (vale pro índice da Nuvem 2 e pro
+  // rebuild da Nuvem 1).
+  const cap = typeof m.message === 'string' ? m.message : '';
+  const fm = cap.match(/^\s*\[([^\]\n]{1,120})\]/);
   return {
     id: `mt-${m.id}`,
     messageId: m.id,
@@ -203,7 +208,8 @@ function msgToEntry(m, chatTitle) {
     isLink: false,
     source: 'mtproto',
     chatTitle: chatTitle || '',
-    mime: media.mimeType || ''
+    mime: media.mimeType || '',
+    folder: fm ? fm[1].trim() : ''
   };
 }
 

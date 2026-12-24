@@ -2024,7 +2024,8 @@ ipcMain.handle('telegram-rebuild-index', async () => {
       list.unshift({
         ...e,
         id: `mt-${mid}`,
-        folder: '',
+        // folder vem da legenda "[Pasta] título" — já organizado na origem
+        folder: e.folder || '',
         source: 'rebuild'
       });
       known.add(mid);

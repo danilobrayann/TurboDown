@@ -103,6 +103,12 @@ window.api = {
   telegramGetFiles: () => ipcRenderer.invoke('telegram-get-files'),
   telegramRebuildIndex: () => ipcRenderer.invoke('telegram-rebuild-index'),
   weatherCurrent: (lat, lon) => ipcRenderer.invoke('weather-current', { lat, lon }),
+  cloudDavUrl: () => ipcRenderer.invoke('cloud-dav-url'),
+  cloudMapDrive: () => ipcRenderer.invoke('cloud-map-drive'),
+  telegramSyncDown: (dir) => ipcRenderer.invoke('telegram-sync-down', { dir }),
+  productHunterStatus: () => ipcRenderer.invoke('product-hunter-status'),
+  productHunterSet: (cfg) => ipcRenderer.invoke('product-hunter-set', cfg),
+  productHunterRun: () => ipcRenderer.invoke('product-hunter-run'),
   telegramClearIndex: () => ipcRenderer.invoke('telegram-clear-index'),
   telegramDownloadFile: (id) => ipcRenderer.invoke('telegram-download-file', id),
   telegramDownloadFiles: (ids) => ipcRenderer.invoke('telegram-download-files', ids),
@@ -185,7 +191,9 @@ window.api = {
       'telegram-download-progress',
       'mtproto-ask',
       'mtproto-upload-progress',
-      'mtproto-sync-progress'
+      'mtproto-sync-progress',
+      'telegram-sync-progress',
+      'app-notify'
     ];
     if (allowedChannels.includes(channel)) {
       ipcRenderer.on(channel, (event, ...args) => callback(...args));

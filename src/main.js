@@ -754,6 +754,27 @@ ipcMain.handle('telegram-restore-index-backup', (_e, { file } = {}) => {
 // ===== Links salvos na nuvem =====
 const LINK_URL_RE = /^https?:\/\//i;
 
+// ── Product Hunter: coleta semanal de produtos gamer → links na nuvem ───────
+const productHunter = require('./product-hunter').init({
+  store,
+  getFiles: getTelegramFiles,
+  saveFiles: saveTelegramFiles,
+  sendToCloud: async (text) => {
+    const bot = ensureTelegramBot();
+    if (bot && telegramChatId) await bot.sendMessage(telegramChatId, text);
+  },
+  notify: (msg) => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('app-notify', { title: 'Product Hunter', body: msg });
+    try { new Notification({ title: 'Product Hunter', body: msg }).show(); } catch (e) {}
+  }
+});
+ipcMain.handle('product-hunter-status', () => ({ success: true, cfg: productHunter.getCfg(), nextRun: productHunter.nextRun() }));
+ipcMain.handle('product-hunter-set', (_e, cfg) => { productHunter.setCfg(cfg || {}); return { success: true, cfg: productHunter.getCfg() }; });
+ipcMain.handle('product-hunter-run', async () => {
+  const r = await productHunter.runNow();
+  return r;
+});
+
 ipcMain.handle('telegram-add-link', async (_e, { url, title, folder } = {}) => {
   const u = String(url || '').trim();
   if (!LINK_URL_RE.test(u)) return { success: false, message: 'URL inválida — use http:// ou https://' };
@@ -1198,12 +1219,110 @@ async function handleCloudStream(req, res) {
   fail(502, 'Fonte de stream indisponível');
 }
 
+// ── WebDAV: a nuvem como unidade do PC ──────────────────────────────────────
+// O mesmo servidor local atende /dav/* via WebDAV — o usuário mapeia
+// http://127.0.0.1:PORTA/dav no Explorer e navega/abre os arquivos sob
+// demanda (cada GET passa pelo stream com Range, igual ao preview).
+function davEscape(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function davHrefPath(folderPath) {
+  const segs = String(folderPath || '').split('/').filter(Boolean).map(encodeURIComponent);
+  return '/dav/' + segs.join('/') + (segs.length ? '/' : '');
+}
+function davFileSize(f) {
+  if (f.isSplit && Array.isArray(f.parts) && f.parts.length) {
+    return f.parts.reduce((s, p) => s + (p.size || 0), 0);
+  }
+  return f.size || 0;
+}
+// Filhos imediatos de um folderPath: subpastas (collections) + arquivos
+function davList(folderPath) {
+  const files = getTelegramFiles().filter(f => !f.trashDate);
+  const fp = String(folderPath || '');
+  const prefix = fp ? fp + '/' : '';
+  const subSet = new Set();
+  const outFiles = [];
+  for (const f of files) {
+    const fo = String(f.folder || '');
+    if (fo === fp) { outFiles.push(f); continue; }
+    if (fp === '' ? fo.includes('/') : fo.startsWith(prefix)) {
+      const rest = fp === '' ? fo : fo.slice(prefix.length);
+      const seg = rest.split('/')[0];
+      if (seg) subSet.add(fp === '' ? seg : prefix + seg);
+    }
+  }
+  return { dirs: [...subSet].sort(), files: outFiles };
+}
+function davResponse(href, name, isDir, size, mtime) {
+  const rt = isDir ? '<D:collection/>' : '';
+  const len = isDir ? '' : `<D:getcontentlength>${size || 0}</D:getcontentlength>`;
+  return `<D:response><D:href>${davEscape(href)}</D:href>` +
+    `<D:propstat><D:prop><D:resourcetype>${rt}</D:resourcetype>` +
+    `<D:displayname>${davEscape(name)}</D:displayname>${len}` +
+    `<D:getlastmodified>${new Date(mtime || Date.now()).toUTCString()}</D:getlastmodified>` +
+    `</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>`;
+}
+async function handleDav(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  const u = new URL(req.url, 'http://127.0.0.1');
+  const path = decodeURIComponent(u.pathname);
+  const method = req.method || 'GET';
+
+  // GET/HEAD de arquivo → delega pro stream com Range
+  const fm = path.match(/^\/dav\/f\/([^/]+)\/?$/);
+  if ((method === 'GET' || method === 'HEAD') && fm) {
+    req.url = '/f/' + fm[1];
+    return handleCloudStream(req, res);
+  }
+  if (method === 'OPTIONS') {
+    res.writeHead(200, { 'DAV': '1,2', 'Allow': 'OPTIONS, GET, HEAD, PROPFIND', 'MS-Author-Via': 'DAV' });
+    res.end(); return;
+  }
+  if (method !== 'PROPFIND') { res.writeHead(405); res.end(); return; }
+
+  // PROPFIND: lista o conteúdo de uma pasta (Depth:1; infinity = recursivo)
+  const rel = path.replace(/^\/dav\/?/, '').replace(/\/+$/, '');
+  const depth = String(req.headers.depth || '1').toLowerCase();
+  const collect = (fp, acc) => {
+    const { dirs, files } = davList(fp);
+    for (const d of dirs) {
+      const child = fp ? fp + '/' + d : d;
+      acc.dirs.push(child);
+      if (depth === 'infinity') collect(child, acc);
+    }
+    for (const f of files) acc.files.push({ f, fp });
+    return acc;
+  };
+  const acc = collect(rel, { dirs: [], files: [] });
+  // Inclui a própria pasta na resposta
+  let xml = '<?xml version="1.0" encoding="utf-8"?><D:multistatus xmlns:D="DAV:">';
+  xml += davResponse(davHrefPath(rel), rel.split('/').pop() || 'Nuvem', true, 0, Date.now());
+  for (const d of acc.dirs) {
+    const name = d.split('/').pop();
+    xml += davResponse(davHrefPath(d), name, true, 0, Date.now());
+  }
+  for (const { f, fp } of acc.files) {
+    const name = fp ? `${fp.split('/').pop()}/` : '';
+    xml += davResponse(`/dav/f/${encodeURIComponent(f.id)}`, f.fileName, false, davFileSize(f), f.date || Date.now());
+  }
+  xml += '</D:multistatus>';
+  res.writeHead(207, { 'Content-Type': 'application/xml; charset=utf-8', 'Content-Length': Buffer.byteLength(xml) });
+  res.end(xml);
+}
+
 function ensureCloudStreamServer() {
   if (cloudStreamServer) return cloudStreamServer;
   cloudStreamServer = http.createServer((req, res) => {
-    handleCloudStream(req, res).catch(() => { try { res.destroy(); } catch (_) {} });
+    const p = new URL(req.url, 'http://127.0.0.1').pathname;
+    const handler = p.startsWith('/dav') ? handleDav : handleCloudStream;
+    handler(req, res).catch(() => { try { res.destroy(); } catch (_) {} });
   });
-  cloudStreamServer.listen(0, '127.0.0.1');
+  // Porta fixa: o mapeamento de unidade (net use) sobrevive a reinícios do app
+  // enquanto ele estiver aberto; se ocupada, cai numa aleatória.
+  cloudStreamServer.listen(47831, '127.0.0.1');
+  cloudStreamServer.on('error', () => {
+    if (cloudStreamServer.listening) return;
+    cloudStreamServer.listen(0, '127.0.0.1');
+  });
   return cloudStreamServer;
 }
 
@@ -1216,6 +1335,75 @@ ipcMain.handle('telegram-stream-url', (_event, id) => {
   ensureCloudStreamServer();
   const port = cloudStreamServer.address().port;
   return { success: true, url: `http://127.0.0.1:${port}/f/${encodeURIComponent(entry.id)}` };
+});
+
+// URL WebDAV da nuvem — o renderer pode mapear como unidade no Explorer
+ipcMain.handle('cloud-dav-url', () => {
+  ensureCloudStreamServer();
+  const port = cloudStreamServer.address() && cloudStreamServer.address().port;
+  if (!port) return { success: false, message: 'Servidor local não subiu' };
+  return { success: true, url: `http://127.0.0.1:${port}/dav` };
+});
+
+// Mapeia a nuvem como unidade de rede do Windows (net use)
+ipcMain.handle('cloud-map-drive', async () => {
+  const r = await cloudDavUrl();
+  if (!r.success) return r;
+  const out = await new Promise((resolve) => {
+    const ps = spawn('cmd.exe', ['/c', 'net', 'use', '*', r.url, '/persistent:yes'], { windowsHide: true });
+    let buf = '';
+    ps.stdout.on('data', d => buf += d);
+    ps.stderr.on('data', d => buf += d);
+    ps.on('close', (code) => resolve({ code, out: buf.trim() }));
+    ps.on('error', (e) => resolve({ code: -1, out: e.message }));
+  });
+  const ok = out.code === 0 || /sucesso|success|comando conclu/i.test(out.out);
+  return { success: ok, message: ok ? `Unidade mapeada: ${out.out}` : `Falha ao mapear: ${out.out}`, url: r.url };
+});
+
+async function cloudDavUrl() {
+  ensureCloudStreamServer();
+  const port = cloudStreamServer.address() && cloudStreamServer.address().port;
+  if (!port) return { success: false, message: 'Servidor local não subiu' };
+  return { success: true, url: `http://127.0.0.1:${port}/dav` };
+}
+
+// Sincroniza a nuvem 1 pra uma pasta local (download completo, pula existentes)
+let tgSyncRunning = false;
+ipcMain.handle('telegram-sync-down', async (_e, { dir } = {}) => {
+  if (tgSyncRunning) return { success: false, message: 'Sincronização já em andamento' };
+  let dest = dir;
+  if (!dest) {
+    const win = mainWindow;
+    const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], title: 'Escolha a pasta de destino' });
+    if (r.canceled || !r.filePaths.length) return { success: false, canceled: true };
+    dest = r.filePaths[0];
+  }
+  const entries = getTelegramFiles().filter(f => !f.trashDate && !f.isLink);
+  if (!entries.length) return { success: false, message: 'Nenhum arquivo na nuvem' };
+  tgSyncRunning = true;
+  const bot = ensureTelegramBot();
+  let done = 0, skipped = 0, failed = 0;
+  const sendProg = () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('telegram-sync-progress', { done: done + skipped + failed, total: entries.length, fileName: entries[done + skipped + failed]?.fileName || '' });
+    }
+  };
+  for (const f of entries) {
+    const rel = [...(f.folder ? String(f.folder).split('/') : []), f.fileName];
+    const destPath = path.join(dest, ...rel);
+    try {
+      const total = f.isSplit && Array.isArray(f.parts)
+        ? f.parts.reduce((s, p) => s + (p.size || 0), 0) : (f.size || 0);
+      if (fs.existsSync(destPath) && fs.statSync(destPath).size === total && total > 0) { skipped++; sendProg(); continue; }
+      fs.mkdirSync(path.dirname(destPath), { recursive: true });
+      const r = await downloadTelegramEntryTo(f, bot, destPath, null);
+      if (r && r.success) done++; else failed++;
+    } catch (e) { failed++; }
+    sendProg();
+  }
+  tgSyncRunning = false;
+  return { success: true, downloaded: done, skipped, failed, dir: dest };
 });
 
 // Baixa uma entrada da nuvem direto pra um caminho de destino (sem diálogo).

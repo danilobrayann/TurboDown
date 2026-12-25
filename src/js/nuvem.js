@@ -1487,7 +1487,8 @@ async function renderTelegramFiles() {
       const fi = f.isLink ? { icon: 'link-2', cls: 'lnk' } : telegramFileIconSvg(f.fileName);
       icon.classList.add('tg-ico-' + fi.cls);
       icon.innerHTML = tgLucide(fi.icon);
-      if (!f.isLink && previewKindOf(f.fileName) === 'aud') {
+      if (f.thumb) { icon.innerHTML = ''; const im = document.createElement('img'); im.className = 'tg-row-cover tg-row-thumb'; im.src = f.thumb; im.alt = ''; im.loading = 'lazy'; icon.appendChild(im); }
+      else if (!f.isLink && previewKindOf(f.fileName) === 'aud') {
         const cov = covers[f.id] || covers[f.fileId];
         if (cov) { icon.innerHTML = ''; const im = document.createElement('img'); im.className = 'tg-row-cover'; im.src = cov; im.alt = ''; icon.appendChild(im); }
       }
@@ -1795,6 +1796,46 @@ const tgType = document.getElementById('tg-type');
 if (tgType) tgType.addEventListener('change', () => { tgTypeFilter = tgType.value; tgShown = 200; renderTelegramFiles(); });
 const tgDate = document.getElementById('tg-date');
 if (tgDate) tgDate.addEventListener('change', () => { tgDateFilter = parseInt(tgDate.value, 10) || 0; tgShown = 200; renderTelegramFiles(); });
+// 📥 Sincronizar nuvem → pasta local | 🖥️ Mapear como unidade do PC
+const btnTgSyncDown = document.getElementById('btn-tg-sync-down');
+if (btnTgSyncDown) btnTgSyncDown.addEventListener('click', async () => {
+  btnTgSyncDown.disabled = true;
+  const orig = btnTgSyncDown.textContent;
+  const prog = (d) => { btnTgSyncDown.textContent = `${d.done}/${d.total}`; };
+  api.on('telegram-sync-progress', prog);
+  try {
+    const r = await api.telegramSyncDown();
+    if (r && r.canceled) return;
+    if (!r || !r.success) { alert((r && r.message) || 'Falha na sincronização'); return; }
+    alert(`Sincronização concluída em ${r.dir}\n\n⬇ ${r.downloaded} baixados • ⏭ ${r.skipped} já existiam • ❌ ${r.failed} falhas`);
+  } finally {
+    api.off('telegram-sync-progress', prog);
+    btnTgSyncDown.textContent = orig;
+    btnTgSyncDown.disabled = false;
+  }
+});
+const btnTgMapDrive = document.getElementById('btn-tg-map-drive');
+if (btnTgMapDrive) btnTgMapDrive.addEventListener('click', async () => {
+  btnTgMapDrive.disabled = true;
+  try {
+    const r = await api.cloudMapDrive();
+    alert(r && r.message ? r.message : (r && r.success ? 'Unidade mapeada!' : 'Falha ao mapear'));
+  } finally { btnTgMapDrive.disabled = false; }
+});
+
+const btnTgHunter = document.getElementById('btn-tg-hunter');
+if (btnTgHunter) btnTgHunter.addEventListener('click', async () => {
+  btnTgHunter.disabled = true;
+  const orig = btnTgHunter.textContent;
+  btnTgHunter.textContent = '⏳';
+  try {
+    const r = await api.productHunterRun();
+    if (r && r.success) alert(`🎯 ${r.saved} produtos coletados e salvos na pasta "Promoções" da nuvem!`);
+    else alert((r && r.message) || 'Product Hunter falhou');
+    tgShown = 200; renderTelegramFiles();
+  } finally { btnTgHunter.textContent = orig; btnTgHunter.disabled = false; }
+});
+
 const btnTelegramRebuildIndex = document.getElementById('btn-telegram-rebuild-index');
 if (btnTelegramRebuildIndex) btnTelegramRebuildIndex.addEventListener('click', async () => {
   btnTelegramRebuildIndex.disabled = true;

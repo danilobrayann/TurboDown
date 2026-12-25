@@ -74,6 +74,15 @@ jobs:
           go build -o ..\bin\cloudfs.exe .
           Pop-Location
 
+      # WinFsp MSI: runtime do mount de unidade — app instala sob demanda (UAC)
+      - name: Baixar WinFsp
+        shell: pwsh
+        run: |
+          $rel = Invoke-RestMethod "https://api.github.com/repos/winfsp/winfsp/releases/latest"
+          $msi = $rel.assets | Where-Object { $_.name -like "*.msi" } | Select-Object -First 1
+          if (-not $msi) { throw "MSI do WinFsp não encontrado na release" }
+          Invoke-WebRequest -Uri $msi.browser_download_url -OutFile "bin\WinFsp.msi"
+
       # Gera instalador NSIS + portable e publica no GitHub Release da tag
       - name: Build e publish
         shell: pwsh

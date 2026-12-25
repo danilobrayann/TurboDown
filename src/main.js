@@ -1386,9 +1386,44 @@ function freeDriveLetter() {
   }
   return 'T:';
 }
+// WinFsp: runtime necessário pro mount. Auto-instala o MSI embutido se faltar.
+function isWinFspInstalled() {
+  try {
+    require('child_process').execSync('sc.exe query WinFsp.Launcher', { windowsHide: true, stdio: 'ignore' });
+    return true;
+  } catch (e) { return false; }
+}
+function winFspMsiPath() {
+  return process.resourcesPath
+    ? path.join(process.resourcesPath, 'bin', 'WinFsp.msi')
+    : path.join(__dirname, '..', 'bin', 'WinFsp.msi');
+}
+function installWinFsp() {
+  return new Promise((resolve) => {
+    const msi = winFspMsiPath();
+    if (!fs.existsSync(msi)) {
+      resolve({ ok: false, message: 'WinFsp não encontrado e instalador ausente — baixe em https://winfsp.dev' });
+      return;
+    }
+    // /passive: barra de progresso + prompt UAC; 3010 = sucesso com reboot pendente
+    const p = spawn('msiexec.exe', ['/i', msi, '/passive', '/norestart'], { windowsHide: false });
+    p.on('error', () => resolve({ ok: false, message: 'Falha ao iniciar o instalador do WinFsp' }));
+    p.on('exit', (code) => {
+      if (code === 0 || code === 3010) resolve({ ok: true });
+      else resolve({ ok: false, message: 'Instalação do WinFsp cancelada ou falhou' });
+    });
+  });
+}
 ipcMain.handle('cloud-map-drive', async () => {
   const exe = cloudFsExePath();
   if (!fs.existsSync(exe)) return { success: false, message: 'cloudfs.exe não encontrado — reinstale o app' };
+  if (!isWinFspInstalled()) {
+    const inst = await installWinFsp();
+    if (!inst.ok) return { success: false, message: inst.message };
+    // serviço pode demorar uns segundos pra subir após instalar
+    await new Promise(r => setTimeout(r, 3000));
+    if (!isWinFspInstalled()) return { success: false, message: 'WinFsp instalado mas serviço ainda não subiu — tente de novo em alguns segundos' };
+  }
   if (cloudFsProc && !cloudFsProc.killed) {
     try { cloudFsProc.kill(); } catch (e) {}
     cloudFsProc = null;

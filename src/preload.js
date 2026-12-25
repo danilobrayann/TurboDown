@@ -105,6 +105,7 @@ window.api = {
   weatherCurrent: (lat, lon) => ipcRenderer.invoke('weather-current', { lat, lon }),
   cloudDavUrl: () => ipcRenderer.invoke('cloud-dav-url'),
   cloudMapDrive: () => ipcRenderer.invoke('cloud-map-drive'),
+  cloudUnmapDrive: () => ipcRenderer.invoke('cloud-unmap-drive'),
   telegramSyncDown: (dir) => ipcRenderer.invoke('telegram-sync-down', { dir }),
   productHunterStatus: () => ipcRenderer.invoke('product-hunter-status'),
   productHunterSet: (cfg) => ipcRenderer.invoke('product-hunter-set', cfg),

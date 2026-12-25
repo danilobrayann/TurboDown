@@ -1815,11 +1815,19 @@ if (btnTgSyncDown) btnTgSyncDown.addEventListener('click', async () => {
   }
 });
 const btnTgMapDrive = document.getElementById('btn-tg-map-drive');
+let driveMounted = false;
 if (btnTgMapDrive) btnTgMapDrive.addEventListener('click', async () => {
   btnTgMapDrive.disabled = true;
   try {
-    const r = await api.cloudMapDrive();
-    alert(r && r.message ? r.message : (r && r.success ? 'Unidade mapeada!' : 'Falha ao mapear'));
+    if (driveMounted) {
+      const r = await api.cloudUnmapDrive();
+      if (r && r.success) { driveMounted = false; btnTgMapDrive.textContent = '🖥️'; btnTgMapDrive.title = 'Montar nuvem como unidade do PC'; }
+      else alert((r && r.message) || 'Nada montado');
+    } else {
+      const r = await api.cloudMapDrive();
+      if (r && r.success) { driveMounted = true; btnTgMapDrive.textContent = '⏏️'; btnTgMapDrive.title = 'Desmontar unidade'; alert(r.message); }
+      else alert((r && r.message) || 'Falha ao montar');
+    }
   } finally { btnTgMapDrive.disabled = false; }
 });
 

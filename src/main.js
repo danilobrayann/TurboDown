@@ -557,7 +557,10 @@ function flushTelegramFiles() {
   if (tgFilesSaveTimer) { clearTimeout(tgFilesSaveTimer); tgFilesSaveTimer = null; }
   if (tgFilesCache !== null) { try { store.set('telegramFiles', tgFilesCache); } catch {} }
 }
-app.on('will-quit', flushTelegramFiles);
+app.on('will-quit', () => {
+  flushTelegramFiles();
+  if (cloudFsProc && !cloudFsProc.killed) { try { cloudFsProc.kill(); } catch (e) {} }
+});
 
 // Para chaves da nuvem em restore/import — telegramFiles passa pelo cache.
 function setCloudKey(k, v) {
@@ -1279,6 +1282,26 @@ async function handleDav(req, res) {
   }
   if (method !== 'PROPFIND') { res.writeHead(405); res.end(); return; }
 
+  // GET /dav-index: árvore completa da nuvem em JSON — usada pelo cloudfs.exe
+  // (mount WinFsp) que monta a nuvem como unidade do PC.
+  if (method === 'GET' && path === '/dav-index') {
+    const files = getTelegramFiles().filter(f => !f.trashDate && !f.isLink);
+    const dirs = new Set();
+    const out = [];
+    for (const f of files) {
+      const fo = String(f.folder || '');
+      if (fo) {
+        const segs = fo.split('/');
+        for (let i = 1; i <= segs.length; i++) dirs.add(segs.slice(0, i).join('/'));
+      }
+      out.push({ id: f.id, name: f.fileName, folder: fo, size: davFileSize(f), date: f.date || 0 });
+    }
+    const body = JSON.stringify({ dirs: [...dirs].sort(), files: out });
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) });
+    res.end(body);
+    return;
+  }
+
   // PROPFIND: lista o conteúdo de uma pasta (Depth:1; infinity = recursivo)
   const rel = path.replace(/^\/dav\/?/, '').replace(/\/+$/, '');
   const depth = String(req.headers.depth || '1').toLowerCase();
@@ -1345,20 +1368,50 @@ ipcMain.handle('cloud-dav-url', () => {
   return { success: true, url: `http://127.0.0.1:${port}/dav` };
 });
 
-// Mapeia a nuvem como unidade de rede do Windows (net use)
+// Monta a nuvem como unidade do PC via WinFsp (cloudfs.exe)
+let cloudFsProc = null;
+function cloudFsExePath() {
+  return process.resourcesPath
+    ? path.join(process.resourcesPath, 'bin', 'cloudfs.exe')
+    : path.join(__dirname, '..', 'cloudfs', 'cloudfs.exe');
+}
+function freeDriveLetter() {
+  const used = new Set();
+  try {
+    const out = require('child_process').execSync('wmic logicaldisk get name', { windowsHide: true }).toString();
+    out.split(/\r?\n/).forEach(l => { const m = l.trim().match(/^([A-Z]):/i); if (m) used.add(m[1].toUpperCase()); });
+  } catch (e) {}
+  for (const L of ['T', 'U', 'V', 'W', 'X', 'Y', 'Z', 'S', 'R', 'Q', 'P', 'O', 'N', 'M', 'L', 'K', 'J', 'I', 'H']) {
+    if (!used.has(L)) return L + ':';
+  }
+  return 'T:';
+}
 ipcMain.handle('cloud-map-drive', async () => {
-  const r = await cloudDavUrl();
+  const exe = cloudFsExePath();
+  if (!fs.existsSync(exe)) return { success: false, message: 'cloudfs.exe não encontrado — reinstale o app' };
+  if (cloudFsProc && !cloudFsProc.killed) {
+    try { cloudFsProc.kill(); } catch (e) {}
+    cloudFsProc = null;
+    await new Promise(r => setTimeout(r, 800));
+  }
+  const r = await cloudDavUrl(); // garante o servidor local no ar
   if (!r.success) return r;
-  const out = await new Promise((resolve) => {
-    const ps = spawn('cmd.exe', ['/c', 'net', 'use', '*', r.url, '/persistent:yes'], { windowsHide: true });
-    let buf = '';
-    ps.stdout.on('data', d => buf += d);
-    ps.stderr.on('data', d => buf += d);
-    ps.on('close', (code) => resolve({ code, out: buf.trim() }));
-    ps.on('error', (e) => resolve({ code: -1, out: e.message }));
-  });
-  const ok = out.code === 0 || /sucesso|success|comando conclu/i.test(out.out);
-  return { success: ok, message: ok ? `Unidade mapeada: ${out.out}` : `Falha ao mapear: ${out.out}`, url: r.url };
+  const port = new URL(r.url).port;
+  const letter = freeDriveLetter();
+  cloudFsProc = spawn(exe, [port, letter], { windowsHide: true, detached: false });
+  cloudFsProc.on('error', (e) => { cloudFsProc = null; });
+  cloudFsProc.on('exit', () => { cloudFsProc = null; });
+  await new Promise(r2 => setTimeout(r2, 1500));
+  if (!cloudFsProc) return { success: false, message: 'Falha ao montar a unidade' };
+  return { success: true, message: `Nuvem montada em ${letter}\\ — abra no Explorer`, letter };
+});
+ipcMain.handle('cloud-unmap-drive', async () => {
+  if (cloudFsProc && !cloudFsProc.killed) {
+    try { cloudFsProc.kill(); } catch (e) {}
+    cloudFsProc = null;
+    return { success: true };
+  }
+  return { success: false, message: 'Nenhuma unidade montada' };
 });
 
 async function cloudDavUrl() {

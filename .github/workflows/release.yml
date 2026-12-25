@@ -59,6 +59,21 @@ jobs:
           if (-not $a) { throw "aria2c.exe não encontrado no pacote" }
           Copy-Item $a.FullName "bin\aria2c.exe"
 
+      # cloudfs.exe: monta a nuvem como unidade do PC via WinFsp (Go)
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      - name: Build cloudfs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force bin | Out-Null
+          Push-Location cloudfs
+          go mod download
+          go build -o ..\bin\cloudfs.exe .
+          Pop-Location
+
       # Gera instalador NSIS + portable e publica no GitHub Release da tag
       - name: Build e publish
         shell: pwsh

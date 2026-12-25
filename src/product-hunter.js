@@ -195,19 +195,22 @@ function init({ store, getFiles, saveFiles, sendToCloud, notify }) {
   const getCfg = () => ({ ...defaults, ...(store.get(KEY) || {}) });
   const setCfg = (c) => store.set(KEY, { ...getCfg(), ...c });
 
-  const nextRun = () => {
-    const cfg = getCfg();
+  // Diário: roda todo dia a partir das cfg.hour (até `total` produtos/dia)
+  const schedToday = () => {
     const d = new Date();
-    d.setDate(d.getDate() + ((cfg.weekday - d.getDay() + 7) % 7 || 7));
-    d.setHours(cfg.hour, 0, 0, 0);
+    d.setHours(getCfg().hour, 0, 0, 0);
     return d.getTime();
+  };
+  const nextRun = () => {
+    const t = schedToday();
+    return t > Date.now() ? t : t + 86400000;
   };
   const maybeRun = async () => {
     const cfg = getCfg();
     if (!cfg.enabled) return;
     const last = store.get('productHunterLast') || 0;
-    const nr = nextRun();
-    if (Date.now() >= nr && last < nr - 86400000) {
+    const sched = schedToday();
+    if (Date.now() >= sched && last < sched) {
       store.set('productHunterLast', Date.now());
       try {
         const r = await runHunter(cfg, { getFiles, saveFiles, sendToCloud });

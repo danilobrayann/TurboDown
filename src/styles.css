@@ -4248,6 +4248,10 @@ body[data-theme="light"] ::-webkit-scrollbar-thumb,
 .tg-send-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tg-send-name-wrap { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .tg-send-sub { font-size: 10px; color: var(--text-dim, #888); }
+.tg-send-all {
+  background: none; border: none; color: var(--accent, #4a9eff);
+  font-size: 11px; cursor: pointer; padding: 2px 4px 8px; text-decoration: underline;
+}
 
 .tg-style-colors { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
 

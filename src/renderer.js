@@ -1228,8 +1228,8 @@ if (btnYtCopyLink) {
   });
 }
 
-// Picker de destino pro link do YouTube: Nuvem principal (salva card) ou
-// qualquer chat conhecido do bot (envia só a mensagem).
+// Picker de destino pro link do YouTube: multi-seleção — Nuvem principal
+// (salva card) e/ou qualquer chat conhecido do bot (envia a mensagem).
 async function showYtLinkDestPicker(url, title) {
   const res = await api.telegramGetChats();
   const chats = (res && res.chats) || [];
@@ -1238,29 +1238,70 @@ async function showYtLinkDestPicker(url, title) {
   const box = document.createElement('div');
   box.className = 'tg-style-box tg-send-picker';
   box.innerHTML = `<div class="tg-style-title">✈️ Enviar link para:</div>`;
-  const mkBtn = (ico, name, sub, fn) => {
+
+  const allBtn = document.createElement('button');
+  allBtn.className = 'tg-send-all';
+  allBtn.textContent = 'Selecionar todos';
+  box.appendChild(allBtn);
+
+  const selected = new Set(); // 'cloud' ou chatId
+  const items = [{ key: 'cloud', ico: '☁️', name: 'Nuvem TurboDown', sub: 'salva na lista da nuvem' },
+                 ...chats.map(c => ({ key: c.id, ico: c.type === 'private' ? '👤' : '👥', name: c.title || c.id, sub: 'só envia a mensagem' }))];
+  items.forEach(it => {
     const b = document.createElement('button');
-    b.className = 'tg-send-dest';
-    b.innerHTML = `<span class="tg-send-ico">${ico}</span><span class="tg-send-name-wrap"><span class="tg-send-name"></span>${sub ? `<span class="tg-send-sub">${sub}</span>` : ''}</span>`;
-    b.querySelector('.tg-send-name').textContent = name;
-    b.onclick = async () => {
-      box.querySelectorAll('button').forEach(x => x.disabled = true);
-      const r = await fn();
-      box.querySelectorAll('button').forEach(x => x.disabled = false);
-      if (r && r.success) {
-        box.innerHTML = `<div class="tg-style-title" style="color:#00ff88">✓ Enviado!</div>`;
-        setTimeout(() => ov.remove(), 900);
-      } else {
-        alert((r && r.message) || 'Falha ao enviar');
-      }
+    b.className = 'tg-send-dest tg-send-multi';
+    b.dataset.key = it.key;
+    b.innerHTML = `<span class="tg-send-ico">${it.ico}</span><span class="tg-send-name-wrap"><span class="tg-send-name"></span><span class="tg-send-sub">${it.sub}</span></span><span class="tg-send-check">☐</span>`;
+    b.querySelector('.tg-send-name').textContent = it.name;
+    b.onclick = () => {
+      if (selected.has(it.key)) { selected.delete(it.key); b.classList.remove('on'); b.querySelector('.tg-send-check').textContent = '☐'; }
+      else { selected.add(it.key); b.classList.add('on'); b.querySelector('.tg-send-check').textContent = '☑'; }
+      confirmBtn.textContent = selected.size ? `Enviar para ${selected.size} destino(s)` : 'Enviar';
+      confirmBtn.disabled = !selected.size;
     };
     box.appendChild(b);
-    return b;
-  };
-  mkBtn('☁️', 'Nuvem TurboDown', 'salva na lista da nuvem', () => api.telegramAddLink({ url, title }));
-  chats.forEach(c => {
-    mkBtn(c.type === 'private' ? '👤' : '👥', c.title || c.id, 'só envia a mensagem', () => api.telegramSendLink({ url, title, chatId: c.id }));
   });
+  allBtn.onclick = () => {
+    const all = items.every(it => selected.has(it.key));
+    items.forEach(it => {
+      const b = [...box.querySelectorAll('.tg-send-dest')].find(x => x.dataset.key === it.key);
+      if (all) { selected.delete(it.key); b && b.classList.remove('on'); b && (b.querySelector('.tg-send-check').textContent = '☐'); }
+      else { selected.add(it.key); b && b.classList.add('on'); b && (b.querySelector('.tg-send-check').textContent = '☑'); }
+    });
+    confirmBtn.textContent = selected.size ? `Enviar para ${selected.size} destino(s)` : 'Enviar';
+    confirmBtn.disabled = !selected.size;
+    allBtn.textContent = all ? 'Selecionar todos' : 'Limpar seleção';
+  };
+
+  const confirmBtn = document.createElement('button');
+  confirmBtn.className = 'tg-send-confirm';
+  confirmBtn.textContent = 'Enviar';
+  confirmBtn.disabled = true;
+  confirmBtn.onclick = async () => {
+    if (!selected.size) return;
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = '⏳ Enviando...';
+    let ok = 0, fail = 0;
+    for (const key of selected) {
+      try {
+        const r = key === 'cloud'
+          ? await api.telegramAddLink({ url, title })
+          : await api.telegramSendLink({ url, title, chatId: key });
+        if (r && r.success) ok++; else fail++;
+      } catch (e) { fail++; }
+    }
+    ov.remove();
+    if (fail === 0) {
+      const done = document.createElement('div');
+      done.className = 'tg-style-overlay';
+      done.innerHTML = `<div class="tg-style-box" style="text-align:center;color:#00ff88;font-weight:600">✓ Enviado para ${ok} destino(s)</div>`;
+      document.body.appendChild(done);
+      setTimeout(() => done.remove(), 1400);
+    } else {
+      alert(`${ok} envio(s) ok, ${fail} falha(s)`);
+    }
+  };
+  box.appendChild(confirmBtn);
   ov.appendChild(box);
   ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
   document.body.appendChild(ov);

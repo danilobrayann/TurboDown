@@ -818,6 +818,30 @@ body.has-bg-image {
   transform: scale(0.95);
 }
 
+/* Copiar link / enviar pro Telegram — feedback animado */
+@keyframes link-copy-pop {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+@keyframes link-flash-ring {
+  0%   { box-shadow: 0 0 0 0 rgba(0, 240, 255, 0.55); }
+  100% { box-shadow: 0 0 0 14px rgba(0, 240, 255, 0); }
+}
+.btn-copied {
+  color: #00f0ff !important;
+  border-color: rgba(0, 240, 255, 0.6) !important;
+  animation: link-copy-pop 0.35s ease, link-flash-ring 0.6s ease-out;
+}
+.btn-copied .icon {
+  animation: link-copy-pop 0.35s ease;
+}
+.btn-flash-ok {
+  color: #00ff88 !important;
+  border-color: rgba(0, 255, 136, 0.6) !important;
+  animation: link-flash-ring 0.6s ease-out;
+}
+
 #url-bar-inner {
   display: flex;
   align-items: center;

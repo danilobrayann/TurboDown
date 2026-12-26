@@ -1198,6 +1198,65 @@ webview.addEventListener('did-navigate-in-page', (e) => {
 // ── QUICK DOWNLOAD MODAL ───────────────────────────────────────────────────
 btnDownloadQ.addEventListener('click', openQuickDownloadModal);
 
+// ── COPIAR LINK / ENVIAR PRO TELEGRAM ──────────────────────────────────────
+const btnYtCopyLink = document.getElementById('btn-yt-copy-link');
+const btnYtSendTg   = document.getElementById('btn-yt-send-tg');
+
+function currentWatchUrl() {
+  const typed = urlInput.value.trim();
+  if (/^https?:\/\//i.test(typed)) return typed;
+  try { const u = webview && webview.getURL && webview.getURL(); if (u && u !== 'about:blank') return u; } catch (e) {}
+  return typed || '';
+}
+
+if (btnYtCopyLink) {
+  const copyUse = btnYtCopyLink.querySelector('use');
+  btnYtCopyLink.addEventListener('click', async () => {
+    const url = currentWatchUrl();
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      btnYtCopyLink.classList.add('btn-copied');
+      btnYtCopyLink.title = 'Link copiado!';
+      if (copyUse) copyUse.setAttribute('href', '#i-check');
+      setTimeout(() => {
+        btnYtCopyLink.classList.remove('btn-copied');
+        btnYtCopyLink.title = 'Copiar link do vídeo';
+        if (copyUse) copyUse.setAttribute('href', '#i-link');
+      }, 1400);
+    } catch (e) { prompt('Copie o link:', url); }
+  });
+}
+
+if (btnYtSendTg) {
+  btnYtSendTg.addEventListener('click', async () => {
+    const url = currentWatchUrl();
+    if (!/^https?:\/\//i.test(url)) { alert('Abra ou cole um link de vídeo primeiro.'); return; }
+    btnYtSendTg.disabled = true;
+    const span = btnYtSendTg.querySelector('span');
+    const orig = span ? span.innerHTML : btnYtSendTg.innerHTML;
+    if (span) span.innerHTML = '⏳'; else btnYtSendTg.textContent = '⏳';
+    try {
+      let title = '';
+      try { title = (webview && webview.getTitle && webview.getTitle()) || ''; } catch (e) {}
+      const r = await api.telegramAddLink({ url, title: title && title !== 'YouTube' ? title : '' });
+      if (r && r.success) {
+        if (span) span.innerHTML = '✓'; else btnYtSendTg.textContent = '✓';
+        btnYtSendTg.classList.add('btn-flash-ok');
+        setTimeout(() => { btnYtSendTg.classList.remove('btn-flash-ok'); if (span) span.innerHTML = orig; else btnYtSendTg.innerHTML = orig; }, 1600);
+      } else {
+        alert((r && r.message) || 'Falha ao enviar pra nuvem');
+        if (span) span.innerHTML = orig; else btnYtSendTg.innerHTML = orig;
+      }
+    } catch (e) {
+      alert('Erro: ' + (e && e.message || e));
+      if (span) span.innerHTML = orig; else btnYtSendTg.innerHTML = orig;
+    } finally {
+      btnYtSendTg.disabled = false;
+    }
+  });
+}
+
 function openQuickDownloadModal() {
   const url = urlInput.value.trim() || webview.src || '';
   modalFormat.value = dlFormat.value;

@@ -1228,31 +1228,58 @@ if (btnYtCopyLink) {
   });
 }
 
+// Picker de destino pro link do YouTube: Nuvem principal (salva card) ou
+// qualquer chat conhecido do bot (envia só a mensagem).
+async function showYtLinkDestPicker(url, title) {
+  const res = await api.telegramGetChats();
+  const chats = (res && res.chats) || [];
+  const ov = document.createElement('div');
+  ov.className = 'tg-style-overlay';
+  const box = document.createElement('div');
+  box.className = 'tg-style-box tg-send-picker';
+  box.innerHTML = `<div class="tg-style-title">✈️ Enviar link para:</div>`;
+  const mkBtn = (ico, name, sub, fn) => {
+    const b = document.createElement('button');
+    b.className = 'tg-send-dest';
+    b.innerHTML = `<span class="tg-send-ico">${ico}</span><span class="tg-send-name-wrap"><span class="tg-send-name"></span>${sub ? `<span class="tg-send-sub">${sub}</span>` : ''}</span>`;
+    b.querySelector('.tg-send-name').textContent = name;
+    b.onclick = async () => {
+      box.querySelectorAll('button').forEach(x => x.disabled = true);
+      const r = await fn();
+      box.querySelectorAll('button').forEach(x => x.disabled = false);
+      if (r && r.success) {
+        box.innerHTML = `<div class="tg-style-title" style="color:#00ff88">✓ Enviado!</div>`;
+        setTimeout(() => ov.remove(), 900);
+      } else {
+        alert((r && r.message) || 'Falha ao enviar');
+      }
+    };
+    box.appendChild(b);
+    return b;
+  };
+  mkBtn('☁️', 'Nuvem TurboDown', 'salva na lista da nuvem', () => api.telegramAddLink({ url, title }));
+  chats.forEach(c => {
+    mkBtn(c.type === 'private' ? '👤' : '👥', c.title || c.id, 'só envia a mensagem', () => api.telegramSendLink({ url, title, chatId: c.id }));
+  });
+  ov.appendChild(box);
+  ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
+  document.body.appendChild(ov);
+}
+
 if (btnYtSendTg) {
   btnYtSendTg.addEventListener('click', async () => {
     const url = currentWatchUrl();
     if (!/^https?:\/\//i.test(url)) { alert('Abra ou cole um link de vídeo primeiro.'); return; }
-    btnYtSendTg.disabled = true;
-    const span = btnYtSendTg.querySelector('span');
-    const orig = span ? span.innerHTML : btnYtSendTg.innerHTML;
-    if (span) span.innerHTML = '⏳'; else btnYtSendTg.textContent = '⏳';
+    let title = '';
+    try { title = (webview && webview.getTitle && webview.getTitle()) || ''; } catch (e) {}
+    if (title === 'YouTube' || !title) {
+      const m = url.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{6,})/);
+      if (m) title = `YouTube · ${m[1]}`;
+    }
     try {
-      let title = '';
-      try { title = (webview && webview.getTitle && webview.getTitle()) || ''; } catch (e) {}
-      const r = await api.telegramAddLink({ url, title: title && title !== 'YouTube' ? title : '' });
-      if (r && r.success) {
-        if (span) span.innerHTML = '✓'; else btnYtSendTg.textContent = '✓';
-        btnYtSendTg.classList.add('btn-flash-ok');
-        setTimeout(() => { btnYtSendTg.classList.remove('btn-flash-ok'); if (span) span.innerHTML = orig; else btnYtSendTg.innerHTML = orig; }, 1600);
-      } else {
-        alert((r && r.message) || 'Falha ao enviar pra nuvem');
-        if (span) span.innerHTML = orig; else btnYtSendTg.innerHTML = orig;
-      }
+      await showYtLinkDestPicker(url, title);
     } catch (e) {
       alert('Erro: ' + (e && e.message || e));
-      if (span) span.innerHTML = orig; else btnYtSendTg.innerHTML = orig;
-    } finally {
-      btnYtSendTg.disabled = false;
     }
   });
 }

@@ -4252,6 +4252,13 @@ body[data-theme="light"] ::-webkit-scrollbar-thumb,
   background: none; border: none; color: var(--accent, #4a9eff);
   font-size: 11px; cursor: pointer; padding: 2px 4px 8px; text-decoration: underline;
 }
+.tg-contact-search { margin: 4px 0 8px; }
+.tg-contact-search input {
+  width: 100%; padding: 8px 10px; border-radius: 8px; font-size: 12px;
+  background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+  color: var(--text, #eee); outline: none; box-sizing: border-box;
+}
+.tg-contact-search input:focus { border-color: var(--accent, #4a9eff); }
 
 .tg-style-colors { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
 

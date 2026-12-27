@@ -1807,6 +1807,48 @@ ipcMain.handle('telegram-send-copy', async (_event, { id, chatId } = {}) => {
   }
 });
 
+// ===== Contatos via MTProto (Nuvem 2) — enviar links/arquivos da Nuvem 1 =====
+ipcMain.handle('mtproto-search-contacts', async (_e, q) => {
+  try {
+    const st = await mtproto.status();
+    if (!st || !st.authorized) return { success: false, message: 'Nuvem 2 (MTProto) não está conectada — faça login nela primeiro' };
+    return await mtproto.searchContacts(q);
+  } catch (e) {
+    return { success: false, message: e.message || 'Falha ao buscar contatos' };
+  }
+});
+
+ipcMain.handle('mtproto-send-text', async (_e, { key, text } = {}) => {
+  try {
+    return await mtproto.sendTextToPeer(key, text);
+  } catch (e) {
+    return { success: false, message: e.message || 'Falha ao enviar' };
+  }
+});
+
+// Envia um arquivo da Nuvem 1 pra um contato MTProto: baixa pra temp e sobe
+ipcMain.handle('mtproto-send-entry', async (_e, { key, id } = {}) => {
+  try {
+    const entry = getTelegramFiles().find(f => f.id === id);
+    if (!entry) return { success: false, message: 'Arquivo não encontrado' };
+    if (entry.isLink) {
+      return await mtproto.sendTextToPeer(key, `🔗 ${entry.fileName}\n${entry.url}`);
+    }
+    const bot = ensureTelegramBot();
+    if (!bot) return { success: false, message: 'Bot não conectado' };
+    const tmp = path.join(app.getPath('temp'), `td-send-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+    const dl = await downloadTelegramEntryTo(entry, bot, tmp, null);
+    if (!dl || !dl.success) return { success: false, message: (dl && dl.message) || 'Falha ao baixar o arquivo' };
+    try {
+      return await mtproto.sendFileToPeer(key, dl.path || tmp, { caption: entry.fileName });
+    } finally {
+      try { fs.unlinkSync(dl.path || tmp); } catch (_) {}
+    }
+  } catch (e) {
+    return { success: false, message: e.message || 'Falha ao enviar' };
+  }
+});
+
 // ===== Pastas virtuais da nuvem =====
 ipcMain.handle('telegram-get-folders', () => {
   const fromFiles = getTelegramFiles().map(f => f.folder).filter(Boolean);

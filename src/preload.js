@@ -174,6 +174,9 @@ window.api = {
   mtSyncNow: () => ipcRenderer.invoke('mtproto-sync-now'),
   mtAnswer: (value) => ipcRenderer.invoke('mtproto-answer', { value }),
   mtCancelAsk: () => ipcRenderer.invoke('mtproto-cancel-ask'),
+  mtSearchContacts: (q) => ipcRenderer.invoke('mtproto-search-contacts', q),
+  mtSendText: (key, text) => ipcRenderer.invoke('mtproto-send-text', { key, text }),
+  mtSendEntry: (key, id) => ipcRenderer.invoke('mtproto-send-entry', { key, id }),
   setUiMode: (mode) => ipcRenderer.invoke('set-ui-mode', mode),
   resolveNavigationTarget,
 

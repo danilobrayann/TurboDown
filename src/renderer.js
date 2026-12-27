@@ -1244,7 +1244,49 @@ async function showYtLinkDestPicker(url, title) {
   allBtn.textContent = 'Selecionar todos';
   box.appendChild(allBtn);
 
-  const selected = new Set(); // 'cloud' ou chatId
+  // Busca de contatos via MTProto (Nuvem 2) — destinos extras "mt:<key>"
+  const searchWrap = document.createElement('div');
+  searchWrap.className = 'tg-contact-search';
+  searchWrap.innerHTML = `<input type="text" placeholder="🔍 Buscar contato (precisa da Nuvem 2 conectada)..." />`;
+  const contactHost = document.createElement('div');
+  box.appendChild(searchWrap);
+  box.appendChild(contactHost);
+  const contactBtns = new Map();
+  let searchTimer = null;
+  searchWrap.querySelector('input').addEventListener('input', (e) => {
+    const q = e.target.value.trim();
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(async () => {
+      contactHost.innerHTML = '';
+      contactBtns.clear();
+      if (q.length < 2) return;
+      try {
+        const r = await api.mtSearchContacts(q);
+        if (!r || !r.success) { contactHost.innerHTML = `<div class="tg-send-sub" style="padding:4px">${(r && r.message) || 'Busca indisponível'}</div>`; return; }
+        (r.contacts || []).forEach(ct => {
+          const key = `mt:${ct.key}`;
+          const b = document.createElement('button');
+          b.className = 'tg-send-dest tg-send-multi';
+          b.dataset.key = key;
+          b.innerHTML = `<span class="tg-send-ico">👤</span><span class="tg-send-name-wrap"><span class="tg-send-name"></span><span class="tg-send-sub">${ct.username || ct.phone || 'contato'}</span></span><span class="tg-send-check">☐</span>`;
+          b.querySelector('.tg-send-name').textContent = ct.name;
+          b.onclick = () => {
+            if (selected.has(key)) { selected.delete(key); b.classList.remove('on'); b.querySelector('.tg-send-check').textContent = '☐'; }
+            else { selected.add(key); b.classList.add('on'); b.querySelector('.tg-send-check').textContent = '☑'; }
+            confirmBtn.textContent = selected.size ? `Enviar para ${selected.size} destino(s)` : 'Enviar';
+            confirmBtn.disabled = !selected.size;
+          };
+          contactHost.appendChild(b);
+          contactBtns.set(key, b);
+        });
+        if (!(r.contacts || []).length) contactHost.innerHTML = `<div class="tg-send-sub" style="padding:4px">Nenhum contato encontrado</div>`;
+      } catch (err) {
+        contactHost.innerHTML = `<div class="tg-send-sub" style="padding:4px">Erro na busca</div>`;
+      }
+    }, 350);
+  });
+
+  const selected = new Set(); // 'cloud', chatId ou 'mt:<peerKey>'
   const items = [{ key: 'cloud', ico: '☁️', name: 'Nuvem TurboDown', sub: 'salva na lista da nuvem' },
                  ...chats.map(c => ({ key: c.id, ico: c.type === 'private' ? '👤' : '👥', name: c.title || c.id, sub: 'só envia a mensagem' }))];
   items.forEach(it => {
@@ -1286,7 +1328,9 @@ async function showYtLinkDestPicker(url, title) {
       try {
         const r = key === 'cloud'
           ? await api.telegramAddLink({ url, title })
-          : await api.telegramSendLink({ url, title, chatId: key });
+          : key.startsWith('mt:')
+            ? await api.mtSendText(key.slice(3), `🔗 ${title || url}\n${url}`)
+            : await api.telegramSendLink({ url, title, chatId: key });
         if (r && r.success) ok++; else fail++;
       } catch (e) { fail++; }
     }

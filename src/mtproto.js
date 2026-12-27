@@ -439,6 +439,57 @@ async function syncFolder(syncDir, { onProgress } = {}) {
 function syncDirPath() { return storeRef.get('mtproto.syncDir', ''); }
 function setSyncDirPath(dir) { storeRef.set('mtproto.syncDir', String(dir || '')); return { success: true, dir }; }
 
+// ── Contatos (usuários) — busca e envio via conta MTProto ────────────────────
+// O Bot API não enxerga contatos; aqui usamos a sessão de usuário da Nuvem 2.
+// peerCache guarda InputPeerUser montado na busca (precisa do accessHash).
+const peerCache = new Map(); // key -> Api.InputPeerUser
+
+async function searchContacts(q) {
+  const query = String(q || '').trim();
+  if (query.length < 2) return { success: true, contacts: [] };
+  const c = await ensureConnected();
+  const r = await c.invoke(new Api.contacts.Search({ q: query, limit: 20 }));
+  const users = (r && r.users) || [];
+  const out = [];
+  for (const u of users) {
+    if (!u.accessHash) continue; // sem hash não dá pra iniciar conversa
+    const key = `u${u.id}`;
+    peerCache.set(key, new Api.InputPeerUser({ userId: u.id, accessHash: u.accessHash }));
+    out.push({
+      key,
+      name: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.username || `user ${u.id}`,
+      username: u.username ? `@${u.username}` : '',
+      phone: u.phone ? `+${u.phone}` : ''
+    });
+  }
+  return { success: true, contacts: out };
+}
+
+async function sendTextToPeer(key, text) {
+  const c = await ensureConnected();
+  const peer = peerCache.get(String(key));
+  if (!peer) return { success: false, message: 'Contato expirado — busque de novo' };
+  await c.invoke(new Api.messages.SendMessage({
+    peer,
+    message: String(text || '').slice(0, 4096),
+    randomId: BigInt(Date.now()) * 1000n + BigInt(Math.floor(Math.random() * 1000)),
+    noWebpage: false
+  }));
+  return { success: true };
+}
+
+async function sendFileToPeer(key, filePath, { caption = '' } = {}) {
+  const c = await ensureConnected();
+  const peer = peerCache.get(String(key));
+  if (!peer) return { success: false, message: 'Contato expirado — busque de novo' };
+  if (!filePath || !fs.existsSync(filePath)) return { success: false, message: 'Arquivo não encontrado' };
+  await c.sendFile(peer, {
+    file: filePath,
+    caption: String(caption || '').slice(0, 1024) || undefined
+  });
+  return { success: true };
+}
+
 module.exports = {
   init,
   creds,
@@ -459,5 +510,8 @@ module.exports = {
   syncFolder,
   syncDirPath,
   setSyncDirPath,
+  searchContacts,
+  sendTextToPeer,
+  sendFileToPeer,
   get client() { return client; }
 };

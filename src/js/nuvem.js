@@ -477,55 +477,94 @@ async function showTgSendPicker(fileIds, mode = 'files', folderPath = '') {
   if (!chats.length) {
     box.innerHTML += `<div class="maintenance-message" style="margin:8px 0">Nenhum destino conhecido ainda.<br/>Mande /start pro bot no privado ou /grupo Nome dentro do grupo.</div>`;
   }
-  const selected = new Set();
-  const destBtns = [];
-  chats.forEach(c => {
+  const selected = new Set(); // chatId ou 'mt:<peerKey>'
+  const chatById = new Map(chats.map(c => [c.id, c]));
+  const mkDestBtn = (key, ico, name, sub, parent = box) => {
     const b = document.createElement('button');
     b.className = 'tg-send-dest tg-send-multi';
-    b.innerHTML = `<span class="tg-send-ico">${c.type === 'private' ? '👤' : '👥'}</span><span class="tg-send-name"></span><span class="tg-send-check">☐</span>`;
-    b.querySelector('.tg-send-name').textContent = c.title || c.id;
+    b.dataset.key = key;
+    b.innerHTML = `<span class="tg-send-ico">${ico}</span><span class="tg-send-name-wrap"><span class="tg-send-name"></span>${sub ? `<span class="tg-send-sub">${sub}</span>` : ''}</span><span class="tg-send-check">☐</span>`;
+    b.querySelector('.tg-send-name').textContent = name;
     b.onclick = () => {
-      if (selected.has(c.id)) { selected.delete(c.id); b.classList.remove('on'); b.querySelector('.tg-send-check').textContent = '☐'; }
-      else { selected.add(c.id); b.classList.add('on'); b.querySelector('.tg-send-check').textContent = '☑'; }
+      if (selected.has(key)) { selected.delete(key); b.classList.remove('on'); b.querySelector('.tg-send-check').textContent = '☐'; }
+      else { selected.add(key); b.classList.add('on'); b.querySelector('.tg-send-check').textContent = '☑'; }
       confirmBtn.textContent = selected.size ? `Enviar para ${selected.size} destino(s)` : 'Enviar';
       confirmBtn.disabled = !selected.size;
     };
-    box.appendChild(b);
-    destBtns.push(b);
-  });
+    parent.appendChild(b);
+    return b;
+  };
+  chats.forEach(c => mkDestBtn(c.id, c.type === 'private' ? '👤' : '👥', c.title || c.id, null));
+
+  // Busca de contatos via MTProto (Nuvem 2) — disponível p/ links e arquivos
+  if (mode !== 'folder' && api.mtSearchContacts) {
+    const sw = document.createElement('div');
+    sw.className = 'tg-contact-search';
+    sw.innerHTML = `<input type="text" placeholder="🔍 Buscar contato (requer Nuvem 2 conectada)..." />`;
+    const host = document.createElement('div');
+    box.appendChild(sw);
+    box.appendChild(host);
+    let timer = null;
+    sw.querySelector('input').addEventListener('input', (e) => {
+      const q = e.target.value.trim();
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        host.innerHTML = '';
+        if (q.length < 2) return;
+        try {
+          const r = await api.mtSearchContacts(q);
+          if (!r || !r.success) { host.innerHTML = `<div class="tg-send-sub" style="padding:4px">${(r && r.message) || 'Busca indisponível'}</div>`; return; }
+          (r.contacts || []).forEach(ct => {
+            mkDestBtn(`mt:${ct.key}`, '👤', ct.name, ct.username || ct.phone || 'contato', host);
+          });
+          if (!(r.contacts || []).length) host.innerHTML = `<div class="tg-send-sub" style="padding:4px">Nenhum contato encontrado</div>`;
+        } catch (err) { host.innerHTML = `<div class="tg-send-sub" style="padding:4px">Erro na busca</div>`; }
+      }, 350);
+    });
+  }
+
   const confirmBtn = document.createElement('button');
   confirmBtn.className = 'tg-send-confirm';
   confirmBtn.textContent = 'Enviar';
   confirmBtn.disabled = true;
   confirmBtn.onclick = async () => {
-    const targets = chats.filter(c => selected.has(c.id));
-    if (!targets.length) return;
+    const keys = [...selected];
+    if (!keys.length) return;
     ov.remove();
     let ok = 0, fail = 0;
-    for (const c of targets) {
+    for (const key of keys) {
+      const isContact = String(key).startsWith('mt:');
+      const peerKey = isContact ? String(key).slice(3) : null;
+      const c = isContact ? null : chatById.get(key);
       try {
         if (mode === 'folder') {
-          const r = await api.telegramSendFolderZip(folderPath, c.id);
+          if (isContact) { fail++; continue; }
+          const r = await api.telegramSendFolderZip(folderPath, key);
           if (r && r.success) ok++; else fail++;
         } else if (mode === 'links') {
           for (const id of fileIds) {
             const l = linkMap && linkMap.get(id);
             if (!l) { fail++; continue; }
-            const r = await api.telegramSendLink({ url: l.url, title: l.fileName, chatId: c.id });
+            const r = isContact
+              ? await api.mtSendText(peerKey, `🔗 ${l.fileName}\n${l.url}`)
+              : await api.telegramSendLink({ url: l.url, title: l.fileName, chatId: key });
             if (r && r.success) ok++; else fail++;
           }
         } else {
           for (const id of fileIds) {
             const l = linkMap && linkMap.get(id);
-            const r = l
-              ? await api.telegramSendLink({ url: l.url, title: l.fileName, chatId: c.id })
-              : await api.telegramSendCopy(id, c.id);
+            const r = isContact
+              ? await api.mtSendEntry(peerKey, id)
+              : l
+                ? await api.telegramSendLink({ url: l.url, title: l.fileName, chatId: key })
+                : await api.telegramSendCopy(id, key);
             if (r && r.success) ok++; else fail++;
           }
         }
       } catch (e) { fail++; }
     }
-    alert(`${ok} envio(s) concluído(s)${fail ? `, ${fail} falha(s)` : ''} para ${targets.length} destino(s)`);
+    const nDest = keys.length;
+    alert(`${ok} envio(s) concluído(s)${fail ? `, ${fail} falha(s)` : ''} para ${nDest} destino(s)`);
   };
   box.appendChild(confirmBtn);
   ov.appendChild(box);
